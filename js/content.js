@@ -24,8 +24,8 @@
     },
     13: {
       name: { en: 'The Impostor Answer', es: 'La Respuesta Impostora' },
-      wrong: 'log_3(x) + log_3(x - 8) = 2  →  x = 9 or x = -1',
-      right: 'x = 9 only',
+      wrong: { en: 'log_3(x) + log_3(x - 8) = 2  →  x = 9 or x = -1', es: 'log_3(x) + log_3(x - 8) = 2  →  x = 9 o x = -1' },
+      right: { en: 'x = 9 only', es: 'solo x = 9' },
       feels: {
         en: 'Every step of the algebra was correct, and both answers came out clean. So why would one be wrong? Because squaring, multiplying out or combining logs can create answers the original equation never allowed.',
         es: 'Cada paso del álgebra fue correcto y ambas respuestas salieron limpias. ¿Por qué una estaría mal? Porque elevar al cuadrado, multiplicar o combinar logaritmos puede crear respuestas que la ecuación original nunca permitió.'
@@ -58,8 +58,8 @@
     },
     15: {
       name: { en: 'The Forgotten Compounding', es: 'El Interés Compuesto Olvidado' },
-      wrong: 'A = P(1 + rt)   or   A = P(1 + r)^t for monthly',
-      right: 'A = P(1 + r/n)^(nt), with n = 12 for monthly',
+      wrong: { en: 'A = P(1 + rt)   or   A = P(1 + r)^t for monthly', es: 'A = P(1 + rt)   o   A = P(1 + r)^t para interés mensual' },
+      right: { en: 'A = P(1 + r/n)^(nt), with n = 12 for monthly', es: 'A = P(1 + r/n)^(nt), con n = 12 para mensual' },
       feels: {
         en: '"Monthly" or "continuously" looks like a small detail tucked in the sentence. But it changes the formula, and the money.',
         es: '"Mensual" o "continuamente" parece un detalle pequeño escondido en la oración. Pero cambia la fórmula, y el dinero.'
@@ -115,6 +115,17 @@
 
   var UI = {
     en: {
+      orWord: 'or', clear: 'Clear', keysLabel: 'Math keys', backspace: 'Backspace', bothLabel: 'Both',
+      nextGeneric: 'Use the method above on the original equation, one line at a time.',
+      keepGoing: 'Keep going with my problem',
+      unsupported: 'That uses something this site does not cover yet, such as sin, cos or absolute value. It works with exponents, logs, roots and ordinary algebra.',
+      manyLetters: 'Use one unknown letter, and put in numbers for the others.',
+      identity: 'Both sides are always equal, so every value that makes sense in the equation is a solution. There is nothing to solve.',
+      reportLink: 'Something looks wrong? Tell us.', reportTitle: 'Report a problem',
+      reportIntro: 'If the site marked good work wrong, or a word or step looks off, add a sentence below. Then copy it and send it to your instructor. Nothing is sent automatically.',
+      reportCopy: 'Copy the report', reportCopied: 'Copied. Now paste it in a message to your instructor.', reportManual: 'Select the text above and copy it.',
+      reportWhat: 'What looked wrong?', reportProblem: 'Problem', reportLines: 'My lines', reportNone: 'No problem open', reportLang: 'Language',
+      reportGithub: 'Have a GitHub account? Post it publicly on GitHub',
       tagline: 'Free precalculus help that teaches you how, not just the answer.',
       promises: ['Free forever', 'Unlimited problems', 'No sign-up', 'Works offline'],
       course: 'MATH&141 Precalculus I · Exponential and logarithmic equations (OpenStax 4.1, 4.6, 4.7)',
@@ -151,7 +162,7 @@
       settingsTitle: 'Settings', textSize: 'Text size', normal: 'Normal', large: 'Large', larger: 'Larger',
       fontLabel: 'Font', fontDefault: 'Default', fontLexend: 'Lexend (easier reading)',
       theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'Match my device',
-      language: 'Language', langBoth: 'English with Spanish under each step',
+      language: 'Language', langBoth: 'Both languages',
       symbolsWords: 'Read math symbols as words for screen readers',
       privacyTitle: 'Your privacy', privacy: 'Nothing you type leaves this device. There is no account, no tracking and no ads. Your progress is saved only in this browser.',
       resetProgress: 'Clear my saved progress',
@@ -159,13 +170,24 @@
       worksheetTitle: 'Practice worksheet', worksheetKey: 'Answer key', worksheetScan: 'Scan for the answer key',
       worksheetName: 'Name', printNow: 'Print',
       notSupported: "This doesn't match one of the six types yet, but Check my work still works: it found the solutions by testing numbers.",
-      noSolution: 'No real solution found.',
+      noSolution: 'I could not find a real solution. There may be none. Check my work can still read your lines.',
       parseError: "I couldn't read that. Check the parentheses, or use the keys below.",
       notEquation: 'Type an equation with x and an = sign, like log_2(x) = 5.',
       credits: 'Made for MATH&141 students. Free forever. Textbook links go to OpenStax Precalculus 2e and Precálculo 2ed (CC BY-NC-SA 4.0).',
       spanishNote: 'Spanish translation not yet reviewed.'
     },
     es: {
+      orWord: 'o', clear: 'Borrar', keysLabel: 'Teclas de matemáticas', backspace: 'Borrar un carácter', bothLabel: 'Ambos',
+      nextGeneric: 'Usa el método de arriba en la ecuación original, una línea a la vez.',
+      keepGoing: 'Seguir con mi problema',
+      unsupported: 'Eso usa algo que este sitio todavía no cubre, como sen, cos o valor absoluto. Funciona con exponentes, logaritmos, raíces y álgebra común.',
+      manyLetters: 'Usa una sola letra desconocida y pon números en lugar de las demás.',
+      identity: 'Los dos lados siempre son iguales, así que todo valor permitido en la ecuación es solución. No hay nada que resolver.',
+      reportLink: '¿Algo se ve mal? Avísanos.', reportTitle: 'Reportar un problema',
+      reportIntro: 'Si el sitio marcó mal un trabajo correcto, o si una palabra o un paso se ve raro, agrega una oración abajo. Luego cópialo y envíalo a tu profesor o profesora. Nada se envía automáticamente.',
+      reportCopy: 'Copiar el reporte', reportCopied: 'Copiado. Ahora pégalo en un mensaje para tu profesor o profesora.', reportManual: 'Selecciona el texto de arriba y cópialo.',
+      reportWhat: '¿Qué se veía mal?', reportProblem: 'Problema', reportLines: 'Mis líneas', reportNone: 'Ningún problema abierto', reportLang: 'Idioma',
+      reportGithub: '¿Tienes cuenta de GitHub? Publícalo en GitHub (es público)',
       tagline: 'Ayuda gratis de precálculo que te enseña cómo, no solo la respuesta.',
       promises: ['Gratis para siempre', 'Problemas ilimitados', 'Sin registrarte', 'Funciona sin internet'],
       course: 'MATH&141 Precálculo I · Ecuaciones exponenciales y logarítmicas (OpenStax 4.1, 4.6, 4.7)',
@@ -202,7 +224,7 @@
       settingsTitle: 'Ajustes', textSize: 'Tamaño del texto', normal: 'Normal', large: 'Grande', larger: 'Más grande',
       fontLabel: 'Letra', fontDefault: 'Predeterminada', fontLexend: 'Lexend (lectura más fácil)',
       theme: 'Tema', light: 'Claro', dark: 'Oscuro', auto: 'Igual que mi dispositivo',
-      language: 'Idioma', langBoth: 'Inglés con español debajo de cada paso',
+      language: 'Idioma', langBoth: 'Los dos idiomas',
       symbolsWords: 'Leer los símbolos matemáticos como palabras para lectores de pantalla',
       privacyTitle: 'Tu privacidad', privacy: 'Nada de lo que escribes sale de este dispositivo. No hay cuenta, ni rastreo, ni anuncios. Tu progreso se guarda solo en este navegador.',
       resetProgress: 'Borrar mi progreso guardado',
@@ -210,7 +232,7 @@
       worksheetTitle: 'Hoja de práctica', worksheetKey: 'Respuestas', worksheetScan: 'Escanea para ver las respuestas',
       worksheetName: 'Nombre', printNow: 'Imprimir',
       notSupported: 'Esto todavía no coincide con uno de los seis tipos, pero Comprobar mi trabajo sigue funcionando: encontró las soluciones probando números.',
-      noSolution: 'No se encontró una solución real.',
+      noSolution: 'No pude encontrar una solución real. Puede que no exista. Todavía puedes escribir tus líneas.',
       parseError: 'No pude leer eso. Revisa los paréntesis o usa las teclas de abajo.',
       notEquation: 'Escribe una ecuación con x y un signo =, como log_2(x) = 5.',
       credits: 'Hecho para estudiantes de MATH&141. Gratis para siempre. Los enlaces del libro van a OpenStax Precalculus 2e y Precálculo 2ed (CC BY-NC-SA 4.0).',

@@ -146,6 +146,7 @@
       ],
       check: T('e^x can never be negative, so e^x = ' + r2 + ' is thrown out. Only x = ln ' + r1 + ' is left.', 'e^x nunca puede ser negativo, así que e^x = ' + r2 + ' se descarta. Solo queda x = ln ' + r1 + '.'),
       badValues: [{ text: 'ln(' + r2 + ')', en: 'ln of a negative number is not defined. e^x = ' + r2 + ' has no solution.', es: 'El ln de un número negativo no está definido. e^x = ' + r2 + ' no tiene solución.' }],
+      sub: 'e^x', subRoots: [r1, r2],
       section: '4.6', refreshers: ['substitution', 'quadratic'], exhibits: [13]
     };
   }
@@ -252,7 +253,7 @@
     var A = P * Math.pow(1 + r / 12, 12 * t);
     var simple = P * (1 + r * t), annual = P * Math.pow(1 + r, t), early = P * Math.pow(round(1 + r / 12, 3), 12 * t);
     return {
-      type: 'a1', kind: 'app', varName: 'A',
+      type: 'a1', kind: 'app', varName: 'A', percent: rPct, known: [{ A: A, P: P, r: r, n: 12, t: t }],
       story: T(who + ' puts $' + money(P) + ' from a summer job into a savings account at a Tri-Cities credit union. The account earns ' + rPct + '% interest, compounded monthly. How much is in the account after ' + t + ' years? Round to the nearest cent.',
         who + ' pone $' + money(P) + ' de un trabajo de verano en una cuenta de ahorros de una cooperativa de crédito de Tri-Cities. La cuenta gana ' + rPct + '% de interés, compuesto mensualmente. ¿Cuánto hay en la cuenta después de ' + t + ' años? Redondea al centavo.'),
       answer: A, decimals: 2, unit: '$', exact: 'A = ' + P + '(1 + ' + r + '/12)^(12*' + t + ')',
@@ -281,7 +282,7 @@
     var A = P * mult, rPct = pick([3, 4, 4.5, 5, 6, 7]), r = rPct / 100;
     var t = Math.log(A / P) / r;
     return {
-      type: 'a2', kind: 'app', varName: 't',
+      type: 'a2', kind: 'app', varName: 't', percent: rPct, known: [{ A: A, P: P, r: r, t: t }],
       story: T(who + ' puts $' + money(P) + ' from a tax refund into an account that pays ' + rPct + '% interest compounded continuously. How many years until it grows to $' + money(A) + '? Round to the nearest hundredth.',
         who + ' pone $' + money(P) + ' de su reembolso de impuestos en una cuenta que paga ' + rPct + '% de interés compuesto continuamente. ¿Cuántos años tarda en llegar a $' + money(A) + '? Redondea a la centésima.'),
       answer: t, decimals: 2, unit: 'years', exact: 't = ln(' + A + '/' + P + ')/' + r,
@@ -310,7 +311,7 @@
     while (t % h === 0) t = ri(5, 20);
     var A = D * Math.pow(0.5, t / h);
     return {
-      type: 'a3', kind: 'app', varName: 'A',
+      type: 'a3', kind: 'app', varName: 'A', known: [{ A: A, Q: D, t: t, h: h }],
       story: T('A nurse at a Kennewick clinic gives a patient ' + D + ' mg of a medication. Its half-life in the body is ' + h + ' hours. How much is left after ' + t + ' hours? Round to the nearest hundredth.',
         'Una enfermera de una clínica en Kennewick le da a un paciente ' + D + ' mg de un medicamento. Su vida media en el cuerpo es de ' + h + ' horas. ¿Cuánto queda después de ' + t + ' horas? Redondea a la centésima.'),
       answer: A, decimals: 2, unit: 'mg', exact: 'A = ' + D + '(1/2)^(' + t + '/' + h + ')',
@@ -341,7 +342,7 @@
     var noTs = T0 * Math.pow(T1 / T0, t2 / t1);
     var who = pick(NAMES);
     return {
-      type: 'a4', kind: 'app', varName: 'T',
+      type: 'a4', kind: 'app', varName: 'T', known: [{ T: T2, Q: T0, S: Ts, k: kk, t: t2 }, { T: T1, Q: T0, S: Ts, k: kk, t: t1 }],
       story: T(who + ' buys a ' + T0 + '°F coffee at a Pasco coffee stand and sets it down in a ' + Ts + '°F classroom. After ' + t1 + ' minutes it is ' + T1 + '°F. What is its temperature after ' + t2 + ' minutes? Round to the nearest degree.',
         who + ' compra un café a ' + T0 + '°F en un puesto de café de Pasco y lo deja en un salón a ' + Ts + '°F. Después de ' + t1 + ' minutos está a ' + T1 + '°F. ¿Cuál es su temperatura después de ' + t2 + ' minutos? Redondea al grado.'),
       answer: T2, decimals: 0, unit: '°F', exact: 'T = ' + Ts + ' + ' + (T0 - Ts) + 'e^(-' + round(kk, 5) + '*' + t2 + ')',
@@ -381,6 +382,7 @@
     var t = TYPES.filter(function (x) { return x.id === typeId; })[0];
     var p = t.gen(opts);
     p.kind = p.kind || 'equation';
+    p.varName = p.varName || 'x';
     p.title = { en: t.en, es: t.es };
     p.link = LINKS[p.section];
     if (p.wrongs) { // a "wrong" value that rounds to the right answer is not wrong
@@ -402,41 +404,21 @@
   }
   function intSqrt(v) { var r = Math.round(Math.sqrt(v)); return r * r === v ? r : null; }
 
-  // Numeric solver for any one-variable equation: scan for sign changes, then bisect.
-  function solveNumeric(eq) {
-    var E = root.ODM.engine;
-    function f(x) { return E.evaluate(eq.lhs, x) - E.evaluate(eq.rhs, x); }
-    var roots = [];
-    function addRoot(r) {
-      if (!roots.some(function (q) { return Math.abs(q - r) < 1e-6 * Math.max(1, Math.abs(r)); })) roots.push(r);
-    }
-    function scan(lo, hi, step) {
-      var px = lo, pf = f(lo);
-      for (var x = lo + step; x <= hi + 1e-12; x += step) {
-        var fx = f(x);
-        if (isFinite(pf) && isFinite(fx)) {
-          if (fx === 0) addRoot(x);
-          else if (pf * fx < 0) {
-            var a = px, b = x, fa = pf;
-            for (var i = 0; i < 80; i++) { var m = (a + b) / 2, fm = f(m); if (!isFinite(fm)) break; if (fa * fm <= 0) b = m; else { a = m; fa = fm; } }
-            var r = (a + b) / 2;
-            if (E.satisfies(eq, r)) addRoot(Math.abs(r - Math.round(r)) < 1e-9 ? Math.round(r) : r);
-          }
-        }
-        px = x; pf = fx;
-      }
-    }
-    scan(-60, 60, 0.004);
-    scan(60, 5000, 0.5);
-    scan(-5000, -60, 0.5);
-    return roots.sort(function (a, b) { return a - b; });
+  // How many logs in n would be taken of a negative number at x = v?
+  function negLogs(n, v) {
+    if (!n) return 0;
+    var own = n.k === 'fn' && (n.f === 'log' || n.f === 'ln') && root.ODM.engine.evaluate(n.a, v) < 0 ? 1 : 0;
+    return own + negLogs(n.a, v) + negLogs(n.b, v);
   }
 
   function fromText(text) {
     var E = root.ODM.engine;
     var parsed;
-    try { parsed = E.parseLine(text); } catch (e) { return { error: 'parse' }; }
+    try { parsed = E.parseLine(text); } catch (e) { return { error: e.message === 'unsupported' ? 'unsupported' : 'parse' }; }
     if (parsed.kind !== 'equation' || !(E.hasVar(parsed.lhs) || E.hasVar(parsed.rhs))) return { error: 'notEquation' };
+    var letters = E.varsOf(parsed.rhs, E.varsOf(parsed.lhs));
+    if (letters.length > 1) return { error: 'manyLetters' };
+    if (E.isIdentity(parsed)) return { error: 'identity' };
     var s = String(text).toLowerCase().replace(/\s+/g, '').replace(/[\u2212\u2013]/g, '-')
       .replace(/log_\{?(\d+)\}?/g, 'log$1').replace(/log10\(/g, 'log(').replace(/\*/g, '');
     var m, p = null;
@@ -469,19 +451,21 @@
     }
     if (p) { p.own = true; return p; }
     // Anything else: Check my work still works, using numeric solutions.
-    var sols = solveNumeric(parsed);
+    var sols = E.solve(parsed);
+    // Values the algebra can produce but the original cannot take, such as the log of a negative number.
+    var impostors = E.solve(parsed, true).filter(function (v) { return negLogs(parsed.lhs, v) + negLogs(parsed.rhs, v) > 1 && (negLogs(parsed.lhs, v) + negLogs(parsed.rhs, v)) % 2 === 0 && !isFinite(E.evaluate(parsed.lhs, v) - E.evaluate(parsed.rhs, v)); });
     return {
-      type: 'generic', kind: 'equation', own: true, prompt: text, solutions: sols, extraneous: [],
+      type: 'generic', kind: 'equation', own: true, prompt: text, varName: letters[0], solutions: sols, extraneous: impostors,
       exact: null, approx: null, steps: [],
       title: { en: 'Your own problem', es: 'Tu propio problema' },
       nudge: T('What kind of equation is this: exponential (x in an exponent) or logarithmic (x inside a log)?', '¿Qué tipo de ecuación es: exponencial (x en un exponente) o logarítmica (x dentro de un logaritmo)?'),
       method: T('Exponential: get the power alone, then take a log of both sides. Logarithmic: combine the logs into one, then rewrite in exponential form. Always check answers in the original.', 'Exponencial: deja la potencia sola y saca logaritmo de ambos lados. Logarítmica: combina los logaritmos en uno y reescribe en forma exponencial. Siempre comprueba las respuestas en la original.'),
-      check: T(sols.length ? 'Plug each answer into the original equation. Every log argument must be positive.' : 'No real solution was found between -5000 and 5000. That can happen: some equations have no solution.', sols.length ? 'Sustituye cada respuesta en la ecuación original. Cada argumento de logaritmo debe ser positivo.' : 'No se encontró una solución real entre -5000 y 5000. Puede pasar: algunas ecuaciones no tienen solución.'),
+      check: T(sols.length ? 'Plug each answer into the original equation. Every log argument must be positive.' : 'I could not find a real solution. There may be none, but check with algebra to be sure.', sols.length ? 'Sustituye cada respuesta en la ecuación original. Cada argumento de logaritmo debe ser positivo.' : 'No pude encontrar una solución real. Puede que no exista, pero compruébalo con álgebra.'),
       section: '4.6', link: LINKS['4.6'], refreshers: [], exhibits: [12, 13, 14], generic: true
     };
   }
 
-  var api = { TYPES: TYPES, make: make, setSeed: setSeed, fromText: fromText, solveNumeric: solveNumeric, LINKS: LINKS, money: money };
+  var api = { TYPES: TYPES, make: make, setSeed: setSeed, fromText: fromText, LINKS: LINKS, money: money };
   root.ODM = root.ODM || {};
   root.ODM.problems = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

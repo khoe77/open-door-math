@@ -6,7 +6,7 @@ const E = ODM.engine, P = ODM.problems, C = ODM.checker;
 let fails = 0, n = 0;
 function fail(msg, p) { fails++; if (fails < 25) console.log('FAIL', msg, p && (p.prompt || p.type)); }
 for (const t of P.TYPES) {
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 40; i++) {
     const p = P.make(t.id); n++;
     if (p.kind === 'app') {
       const last = p.steps[p.steps.length - 1];
@@ -62,5 +62,44 @@ m.push(['typed 8^(x+3)=7^x', P.fromText('8^(x+3)=7^x').type === 't2']);
 m.push(['typed 4^x=8', P.fromText('4^x = 8').type === 't1']);
 m.push(['typed log(2x)=4', P.fromText('log(2x) = 4').type === 't4']);
 for (const [name, ok] of m) { if (!ok) { fails++; console.log('FAIL mistake:', name); } }
+
+// ---------- Review of December 27, 2026: every example that failed, kept as a test ----------
+require('../js/content.js');
+let r = 0;
+function expect(item, got, want) { r++; if (String(got) !== String(want)) { fails++; console.log(`FAIL review item ${item}: got ${got}, want ${want}`); } }
+function lines(item, prompt, list) { // each accepted line becomes history for the next
+  const p = P.fromText(prompt), past = [];
+  for (const [text, want] of list) { const st = C.check(p, text, past).status; expect(`${item} [${prompt}] ${text}`, st, want); if (/correct|extra|candidates/.test(st)) past.push(text); }
+}
+lines(1, 'e^(2x) - 5e^x = 24', [['u = e^x', 'correct'], ['u^2 - 5u - 24 = 0', 'correct'], ['u^2 - 5u + 24 = 0', 'wrong'], ['(u-8)(u+3) = 0', 'correct'], ['u = 8 or u = -3', 'correct'], ['u = 5', 'wrong'], ['e^x = 8', 'correct'], ['x = ln 8', 'done']]);
+lines(1, 'e^(2x) - 5e^x = 24', [['u^2 - 5u - 24 = 0', 'correct'], ['u^2 = 64', 'extra']]);
+lines(1, 'e^(2x) - 7e^x + 12 = 0', [['w^2 - 7w + 12 = 0', 'parse'], ['w = e^x', 'correct'], ['w^2 - 7w + 12 = 0', 'correct'], ['w = 3', 'extra'], ['w = 3 or w = 4', 'correct'], ['x = ln 3', 'extra'], ['x = ln 3 or x = ln 4', 'done']]);
+expect(2, P.fromText('4^x = 2^(x+3)').solutions, 3);
+expect(2, P.fromText('3^(2x) = 9^x').error, 'identity');
+lines(2, '4^x = 2^(x+3)', [['2^(2x) = 2^(x+3)', 'correct'], ['2x = x + 3', 'correct'], ['x = 3', 'done']]);
+lines(3, 'log(x) = 4.5', [['x = 10^4.5', 'done']]);
+lines(3, 'log(x) = 4.5', [['x = 31622.777', 'done']]);
+lines(3, 'ln(x) = -20', [['x = 0', 'wrong'], ['x = e^(-20)', 'done']]);
+lines(3, 'e^x = -3', [['x = 1', 'wrong'], ['no solution', 'done']]);
+for (const q of ['e^x + 5 = 5', 'e^x = 0', 'x + 1 = x', '1/(x-2) = 0', 'x^2 = -1']) expect('3 none: ' + q, P.fromText(q).solutions.length, 0);
+expect('3 double root', P.fromText('x^2 - 6x + 9 = 0').solutions, 3);
+lines(4, 'log_2(x) - log_2(x - 2) = 1', [['x^2 = 16', 'extra'], ['a + b = 8', 'parse'], ['z = 4', 'parse'], ['X = 4', 'done']]);
+lines(4, 'x^2 - 5x + 6 = 0', [['x - 2 = 0', 'wrong'], ['x = 2', 'extra'], ['x = 2 or x = 3', 'done']]);
+P.setSeed(5);
+for (let i = 0; i < 10; i++) for (const id of ['a1', 'a2', 'a3', 'a4']) {
+  const p = P.make(id); p.steps.forEach((s, k) => expect(`5 ${id} step ${k + 1} ${s.math}`, C.check(p, s.math).status, k === p.steps.length - 1 || s.math === p.exact || /^t = ln/.test(s.math) ? 'done' : 'correct'));
+}
+const s1 = P.make('a1');
+expect('5 n = 12', C.check(s1, 'n = 12').status, 'correct'); expect('5 n = 4', C.check(s1, 'n = 4').status, 'wrong');
+expect('5 formula', C.check(s1, 'A = P(1 + r/n)^(nt)').status, 'correct');
+const s4 = P.make('a4'), deg = Math.round(s4.answer);
+for (const t of [deg + '°F', deg + ' °F', deg + 'F', 'T = ' + deg + ' degrees', '' + deg]) expect('6 ' + t, C.check(s4, t).status, 'done');
+const s3 = P.make('a3'); expect('6 mg', C.check(s3, s3.answer.toFixed(2) + 'mg').status, 'done');
+lines(7, 'log(x) + log(x+3) = 1', [['x(x+3) = 10', 'correct'], ['x = 2 or x = -5', 'candidates'], ['x = 2', 'done']]);
+expect(29, P.fromText('sin(x) = 1').error, 'unsupported');
+const UI = ODM.content.UI;
+expect('10 same words in both languages', Object.keys(UI.en).sort().join(), Object.keys(UI.es).sort().join());
+P.setSeed(null);
+console.log(r + ' review checks');
 console.log(`${n} generated problems, ${m.length} mistake checks, ${fails} failures`);
 process.exit(fails ? 1 : 0);

@@ -17,23 +17,43 @@
   }
   applySettings();
 
-  function ui() { return K.UI[settings.lang === 'es' ? 'es' : 'en']; }
-  function L(obj) { return obj ? (settings.lang === 'es' ? obj.es : obj.en) : ''; }
+  // In "both" mode a text carries English and Spanish, joined by SEP. esc() prints them as two pieces,
+  // attr() as "English / Español" for places that cannot hold tags.
+  var SEP = '\u0001', BOTH = {};
+  function pair(a, b) { return a === b ? a : a + SEP + b; }
+  Object.keys(K.UI.en).forEach(function (k) {
+    var a = K.UI.en[k], b = K.UI.es[k];
+    BOTH[k] = Array.isArray(a) ? a.map(function (x, i) { return pair(x, b[i]); }) : pair(a, b);
+  });
+  function ui() { return settings.lang === 'both' ? BOTH : K.UI[settings.lang === 'es' ? 'es' : 'en']; }
+  function L(obj) {
+    if (!obj) return '';
+    if (typeof obj === 'string') return obj;
+    return settings.lang === 'es' ? obj.es : (settings.lang === 'both' ? pair(obj.en, obj.es) : obj.en);
+  }
+  function mathLang() { return settings.lang === 'es' ? 'es' : 'en'; }
   function showBoth() { return settings.lang === 'both'; }
 
   // ---------- formatting ----------
-  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function esc(s) {
+    var two = String(s).split(SEP);
+    return raw(two[0]) + (two.length > 1 ? '<span class="es2" lang="es">' + raw(two[1]) + '</span>' : '');
+  }
+  function attr(s) { return raw(String(s).split(SEP).join(' / ')); }
+  function raw(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // Prose with light math: b^k, e^(2x), log_2, sqrt -> nice HTML
   function prose(s) {
-    var h = esc(s);
-    h = h.replace(/log_(\d+|e)/g, 'log<sub>$1</sub>');
+    var two = String(s).split(SEP);
+    if (two.length > 1) return prose(two[0]) + '<div class="es" lang="es">' + prose(two[1]) + '</div>';
+    var h = raw(s);
+    h = h.replace(/log_(\d+|e|b)/g, 'log<sub>$1</sub>');
     h = h.replace(/\^\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g, '<sup>$1</sup>');
     h = h.replace(/\^(-?[0-9a-zA-Z.]+)/g, '<sup>$1</sup>');
     h = h.replace(/sqrt\(/g, '√(');
     return h;
   }
   function math(src) {
-    var h = E.lineHTML(src);
+    var h = E.lineHTML(src, mathLang());
     var words = E.lineWords(src, settings.lang === 'es' ? 'es' : 'en');
     if (h == null) return '<span class="math">' + prose(src) + '</span>';
     return '<span class="math" role="math" aria-label="' + esc(words) + '">' + h + '</span>' +
@@ -47,9 +67,9 @@
   }
 
   // ---------- read aloud ----------
+  function hush() { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }
   function speak(text, lang) {
     if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
     var u = new SpeechSynthesisUtterance(text);
     u.lang = lang === 'es' ? 'es-MX' : 'en-US';
     u.rate = 0.92;
@@ -59,10 +79,18 @@
   // ---------- state of the current problem ----------
   var S = null; // { p, lines: [{text, res}], rungs: [bool x4], attempted, progressIdx, finished, shown, wrongCount, lastRes, esSteps: {} }
   function startProblem(p) {
-    S = { p: p, lines: [], rungs: [false, false, false, false], attempted: false, progressIdx: 0, finished: false, shown: false, wrongCount: 0, lastRes: null, esOpen: false };
-    location.hash = '#study';
-    render();
+    S = { p: p, lines: [], rungs: [false, false, false, false], attempted: false, progressIdx: 0, finished: false, shown: false, wrongCount: 0, lastRes: null, draft: '' };
+    keep();
+    if (location.hash === '#study') render(); else location.hash = '#study';
   }
+
+  // Keep the open problem on this device, so a refresh does not lose the work.
+  var FORMAT = 2;
+  function keep(draft) { if (S) { if (draft != null) S.draft = draft; save('odm-current', { v: FORMAT, s: S }); } }
+  (function () {
+    var c = load('odm-current', null);
+    if (c && c.v === FORMAT && c.s && c.s.p && c.s.p.steps && c.s.p.link && Array.isArray(c.s.lines) && Array.isArray(c.s.rungs)) S = c.s;
+  })();
 
   // ---------- views ----------
   function setNav(name) {
@@ -71,27 +99,29 @@
       if (a) { if (n === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
     });
     var u = ui();
-    document.getElementById('nav-practice').textContent = u.navPractice;
-    document.getElementById('nav-museum').textContent = u.navMuseum;
-    document.getElementById('nav-refresh').textContent = u.navRefresh;
-    document.getElementById('nav-settings').textContent = u.navSettings;
-    document.getElementById('foot').innerHTML = esc(u.credits) + (settings.lang !== 'en' ? ' ' + esc(u.spanishNote) : '');
+    document.getElementById('nav-practice').innerHTML = esc(u.navPractice);
+    document.getElementById('nav-museum').innerHTML = esc(u.navMuseum);
+    document.getElementById('nav-refresh').innerHTML = esc(u.navRefresh);
+    document.getElementById('nav-settings').innerHTML = esc(u.navSettings);
+    document.getElementById('foot').innerHTML = esc(u.credits) + (settings.lang !== 'en' ? ' ' + esc(u.spanishNote) : '') + ' <a href="#report">' + esc(u.reportLink) + '</a>';
+    Array.prototype.forEach.call(document.querySelectorAll('#lang-switch button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === settings.lang)); if (b.dataset.lang === 'both') { b.textContent = settings.lang === 'es' ? K.UI.es.bothLabel : K.UI.en.bothLabel; b.lang = settings.lang === 'es' ? 'es' : 'en'; } });
   }
 
   function keyboard(target) {
     var keys = [['x', 'x'], ['^', 'x^'], ['^( )', '^()'], ['( )', '()'], ['e', 'e'], ['e^x', 'e^x'], ['=', ' = '],
       ['log', 'log('], ['log_b', 'log_('], ['ln', 'ln('], ['√', 'sqrt('], ['/', '/'], ['−', '-'], ['+', '+']];
-    var h = '<div class="keys" role="group" aria-label="Math keys" data-for="' + target + '">';
+    var h = '<div class="keys" role="group" aria-label="' + attr(ui().keysLabel) + '" data-for="' + target + '">';
     var labels = { '^': 'x<sup>n</sup>', '^( )': 'x<sup>( )</sup>', 'e^x': 'e<sup>x</sup>', 'log_b': 'log<sub>b</sub>' };
     keys.forEach(function (k) { h += '<button type="button" class="key" data-ins="' + esc(k[1]) + '" aria-label="' + esc(k[0]) + '">' + (labels[k[0]] || esc(k[0])) + '</button>'; });
-    h += '<button type="button" class="key wide" data-ins=" or ">or</button><button type="button" class="key wide" data-act="back" aria-label="Backspace">⌫</button><button type="button" class="key wide" data-act="clear">' + (settings.lang === 'es' ? 'Borrar' : 'Clear') + '</button>';
+var u = ui();
+    h += '<button type="button" class="key wide" data-ins=" ' + (settings.lang === 'es' ? 'o' : 'or') + ' ">' + esc(u.orWord) + '</button><button type="button" class="key wide" data-act="back" aria-label="' + attr(u.backspace) + '">⌫</button><button type="button" class="key wide" data-act="clear">' + esc(u.clear) + '</button>';
     return h + '</div>';
   }
 
   function homeView() {
     var u = ui();
     var h = '<section class="card hero"><h1>' + esc(u.tagline) + '</h1><ul class="promises">' +
-      u.promises.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p class="quiet small" style="margin-top:8px">' + esc(u.course) + '</p></section>';
+      u.promises.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p class="quiet small" style="margin-top:8px">' + esc(u.course) + '</p>' + (S && !S.finished ? '<p><a class="btn small" href="#study">' + esc(u.keepGoing) + ' →</a></p>' : '') + '</section>';
     h += '<section class="card"><h2>' + esc(u.ownTitle) + '</h2><p class="quiet small">' + esc(u.ownHelp) + '</p>' +
       '<form id="own-form" class="input-wrap" autocomplete="off"><label class="sr" for="own-input" style="position:absolute;left:-999px">' + esc(u.ownTitle) + '</label>' +
       '<input id="own-input" class="line-input" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="log_3(x) + log_3(x - 8) = 2">' +
@@ -102,8 +132,8 @@
     P.TYPES.forEach(function (t) {
       if (t.id === 'a1') h += '</div><div class="section-label">' + esc(u.storiesTitle) + '</div><div class="grid">';
       var n = progress[t.id] || 0;
-      var ex = t.id[0] === 'a' ? '<span class="t-ex">' + esc(settings.lang === 'es' ? t.exEs : t.example) + '</span>' : '<span class="t-ex">' + math(t.example) + '</span>';
-      h += '<button class="type" data-type="' + t.id + '"><span class="t-name">' + esc(settings.lang === 'es' ? t.es : t.en) + '</span>' + ex +
+      var ex = t.id[0] === 'a' ? '<span class="t-ex">' + esc(L({ en: t.example, es: t.exEs })) + '</span>' : '<span class="t-ex">' + math(t.example) + '</span>';
+      h += '<button class="type" data-type="' + t.id + '"><span class="t-name">' + esc(L(t)) + '</span>' + ex +
         (n ? '<span class="t-count">' + n + ' ' + esc(u.solved) + '</span>' : '') + '</button>';
     });
     h += '</div>';
@@ -112,14 +142,13 @@
 
   function studyView() {
     if (!S) return homeView();
-    var u = ui(), p = S.p, es = settings.lang === 'es';
+    var u = ui(), p = S.p;
     var h = '<div class="row no-print" style="margin-bottom:10px"><a class="btn small" href="#">← ' + esc(u.home) + '</a></div>';
     // Problem card
     h += '<section class="card"><div class="quiet small">' + esc(L(p.title)) + '</div>';
     if (p.kind === 'app') h += '<p class="story">' + both(p.story) + '</p>';
     else h += '<div class="prompt">' + math(p.prompt) + '</div>';
     h += '<div class="row"><button class="btn small" data-act="speak">🔈 ' + esc(u.readAloud) + '</button>' +
-      (!es ? '<button class="btn small" data-act="es-toggle" aria-pressed="' + showBoth() + '">' + (showBoth() ? 'English only' : 'Español') + '</button>' : '') +
       '<span class="small quiet">' + esc(u.readBook) + ' <a href="' + p.link.en + '" target="_blank" rel="noopener">' + esc(u.bookEn) + ' ' + esc(p.section) + '</a> · <a href="' + p.link.es + '" target="_blank" rel="noopener">' + esc(u.bookEs) + ' ' + esc(p.section) + '</a></span></div>';
     if (p.generic) h += '<div class="feedback info small">' + esc(p.solutions.length ? u.notSupported : u.noSolution) + '</div>';
     h += '</section>';
@@ -128,7 +157,7 @@
     if (!S.finished) {
       h += '<section class="card"><h2>' + esc(u.workTitle) + '</h2><p class="quiet small">' + esc(u.workHelp) + '</p>';
       if (S.lines.length) {
-        h += '<ol class="lines" aria-label="' + esc(u.workTitle) + '">';
+        h += '<ol class="lines" aria-label="' + attr(u.workTitle) + '">';
         S.lines.forEach(function (ln) {
           var cls = { correct: 'ok', done: 'ok', candidates: 'cand', wrong: 'bad', identity: 'cand', parse: 'cand', unknown: 'cand' }[ln.res.status] || 'cand';
           var mark = cls === 'ok' ? '✓' : (cls === 'bad' ? '✗' : '!');
@@ -138,7 +167,7 @@
       }
       if (S.lastRes) h += feedbackBox(S.lastRes);
       h += '<form id="line-form" class="input-wrap" autocomplete="off" style="margin-top:10px">' +
-        '<input id="line-input" class="line-input" autocapitalize="off" spellcheck="false" aria-label="' + esc(u.workTitle) + '" placeholder="' + esc(p.kind === 'app' ? u.appPlaceholder : u.placeholder) + '">' +
+        '<input id="line-input" class="line-input" autocapitalize="off" spellcheck="false" aria-label="' + attr(u.workTitle) + '" placeholder="' + attr(p.kind === 'app' ? u.appPlaceholder : u.placeholder) + '">' +
         '<button class="btn primary" type="submit">' + esc(u.checkBtn) + '</button></form><div class="preview" id="line-preview" aria-live="polite"></div>' + keyboard('line-input') + '</section>';
       h += ladderView();
     } else {
@@ -168,7 +197,7 @@
     var rungs = [
       { title: u.rung1, body: both(p.nudge) },
       { title: u.rung2, body: both(p.method) },
-      { title: u.rung3, body: next ? math(next.math) + '<div class="why">' + both({ en: next.en, es: next.es }) + '</div>' : both({ en: 'Use the method above on the original equation, one line at a time.', es: 'Usa el método de arriba en la ecuación original, una línea a la vez.' }) },
+      { title: u.rung3, body: next ? math(next.math) + '<div class="why">' + both({ en: next.en, es: next.es }) + '</div>' : esc(u.nextGeneric) },
       { title: u.rung4, body: '' }
     ];
     var h = '<section class="card no-print"><h2>' + esc(u.ladderTitle) + '</h2><ol class="ladder">';
@@ -188,7 +217,7 @@
     if (p.steps.length) {
       h += '<ol class="steps">';
       p.steps.forEach(function (s) {
-        h += '<li><div class="content">' + math(s.math) + '</div><div class="why">' + (S.esOpen && settings.lang === 'en' ? prose(s.en) + '<div class="es" lang="es">' + prose(s.es) + '</div>' : both({ en: s.en, es: s.es })) + '</div></li>';
+        h += '<li><div class="content">' + math(s.math) + '</div><div class="why">' + both(s) + '</div></li>';
       });
       h += '</ol>';
     }
@@ -212,12 +241,12 @@
   function appAnswerText(p) {
     var v = p.answer;
     if (p.unit === '$') return '$' + P.money(v);
-    return v.toFixed(p.decimals) + ' ' + (p.unit === 'years' && settings.lang === 'es' ? 'años' : p.unit);
+    return v.toFixed(p.decimals) + ' ' + (p.unit === 'years' ? L({ en: 'years', es: 'años' }) : p.unit);
   }
 
   function exhibitBody(id, compact) {
     var u = ui(), x = K.EXHIBITS[id];
-    return '<div class="wrong-right"><div class="w"><span class="lbl">✗ ' + esc(u.wrongLabel) + '</span>' + prose(x.wrong) + '</div><div class="r"><span class="lbl">✓ ' + esc(u.rightLabel) + '</span>' + prose(x.right) + '</div></div>' +
+    return '<div class="wrong-right"><div class="w"><span class="lbl">✗ ' + esc(u.wrongLabel) + '</span>' + prose(L(x.wrong)) + '</div><div class="r"><span class="lbl">✓ ' + esc(u.rightLabel) + '</span>' + prose(L(x.right)) + '</div></div>' +
       '<dl><dt>' + esc(u.feelsLabel) + '</dt><dd>' + both(x.feels) + '</dd><dt>' + esc(u.tryLabel) + '</dt><dd>' + both(x.tryIt) + '</dd><dt>' + esc(u.catchLabel) + '</dt><dd>' + both(x.catchIt) + '</dd></dl>' +
       (compact ? '' : '');
   }
@@ -228,17 +257,16 @@
     Object.keys(K.EXHIBITS).forEach(function (id) {
       h += '<section class="card exhibit-card" id="exhibit-' + id + '"><span class="tag">#' + id + '</span><h2>' + esc(L(K.EXHIBITS[id].name)) + '</h2>' + exhibitBody(id) + '</section>';
     });
-    var more = settings.lang === 'es' ? K.MORE_EXHIBITS.es : K.MORE_EXHIBITS.en;
-    h += '<p class="quiet">' + esc(u.moreExhibits) + ' ' + esc(more.join(', ')) + '.</p>';
+    h += '<p class="quiet">' + esc(u.moreExhibits) + ' ' + esc(L({ en: K.MORE_EXHIBITS.en.join(', ') + '.', es: K.MORE_EXHIBITS.es.join(', ') + '.' })) + '</p>';
     return h;
   }
 
   function refresherBody(id) {
-    var u = ui(), r = K.REFRESHERS[id], words = settings.lang === 'es' ? r.ruleWords.es : r.ruleWords.en;
+    var u = ui(), r = K.REFRESHERS[id];
     var h = '<p>' + both(r.intro) + '</p><ul class="rules">';
-    r.rules.forEach(function (rule, i) { h += '<li>' + math(rule) + '<div class="small quiet">' + esc(words[i]) + '</div></li>'; });
+    r.rules.forEach(function (rule, i) { h += '<li>' + math(rule) + '<div class="small quiet">' + esc(L({ en: r.ruleWords.en[i], es: r.ruleWords.es[i] })) + '</div></li>'; });
     h += '</ul><form class="quiz input-wrap" data-quiz="' + id + '" autocomplete="off"><label style="flex-basis:100%;font-weight:600">' + esc(u.quickCheck) + ': ' + prose(L(r.quiz.q)) + '</label>' +
-      '<input class="line-input" style="flex:0 1 160px" aria-label="' + esc(u.quickCheck) + '"><button class="btn" type="submit">' + esc(u.checkAnswer) + '</button><div class="quiz-msg small" style="flex-basis:100%" aria-live="polite"></div></form>';
+      '<input class="line-input" style="flex:0 1 160px" aria-label="' + attr(u.quickCheck) + '"><button class="btn" type="submit">' + esc(u.checkAnswer) + '</button><div class="quiz-msg small" style="flex-basis:100%" aria-live="polite"></div></form>';
     return h;
   }
   function refreshView() {
@@ -253,7 +281,7 @@
 
   function settingsView() {
     var u = ui();
-    function opt(v, cur, label) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+    function opt(v, cur, label) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + attr(label) + '</option>'; }
     var h = '<h1>' + esc(u.settingsTitle) + '</h1><section class="card settings">' +
       '<label for="set-lang">' + esc(u.language) + '</label><select id="set-lang" data-set="lang">' + opt('en', settings.lang, 'English') + opt('es', settings.lang, 'Español') + opt('both', settings.lang, u.langBoth) + '</select>' +
       '<label for="set-size">' + esc(u.textSize) + '</label><select id="set-size" data-set="size">' + opt('normal', settings.size, u.normal) + opt('large', settings.size, u.large) + opt('larger', settings.size, u.larger) + '</select>' +
@@ -270,13 +298,13 @@
     var u = ui();
     P.setSeed(seed);
     var probs = [], seen = {};
-    for (var i = 0, tries = 0; probs.length < 6 && tries < 60; tries++) { var q = P.make(type), id = q.prompt || L(q.story); if (!seen[id] || tries > 40) { seen[id] = 1; probs.push(q); } }
+    for (var i = 0, tries = 0; probs.length < 6 && tries < 60; tries++) { var q = P.make(type), id = q.prompt || q.story.en; if (!seen[id] || tries > 40) { seen[id] = 1; probs.push(q); } }
     P.setSeed(null);
     var t = P.TYPES.filter(function (x) { return x.id === type; })[0];
     var base = location.href.split('#')[0];
     var keyUrl = base + '#key/' + type + '/' + seed;
     var h = '<div class="row no-print" style="margin-bottom:10px"><a class="btn small" href="#">← ' + esc(u.home) + '</a>' + (key ? '' : '<button class="btn small primary" data-act="print">' + esc(u.printNow) + '</button>') + '</div>';
-    h += '<section class="card sheet"><div class="sheet-head"><div><h1>' + esc(key ? u.worksheetKey : u.worksheetTitle) + '</h1><p>' + esc(settings.lang === 'es' ? t.es : t.en) + ' · Open Door Math</p>' + (key ? '' : '<p>' + esc(u.worksheetName) + ': ______________________</p>') + '</div>';
+    h += '<section class="card sheet"><div class="sheet-head"><div><h1>' + esc(key ? u.worksheetKey : u.worksheetTitle) + '</h1><p>' + esc(L(t)) + ' · Open Door Math</p>' + (key ? '' : '<p>' + esc(u.worksheetName) + ': ______________________</p>') + '</div>';
     if (!key && typeof qrcode === 'function') {
       var qr = qrcode(0, 'M'); qr.addData(keyUrl); qr.make();
       h += '<div class="sheet-qr">' + qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true }) + esc(u.worksheetScan) + '</div>';
@@ -292,6 +320,24 @@
     return h;
   }
 
+  // ---------- report a problem (nothing is sent; the student copies and sends it) ----------
+  var REPO = 'https://github.com/khoe77/open-door-math/issues/new';
+  function reportText() {
+    var u = K.UI[mathLang()], t = [u.reportWhat, '', '', '---'];
+    t.push(u.reportProblem + ': ' + (S ? (S.p.kind === 'app' ? S.p.story[mathLang()] : S.p.prompt) : u.reportNone));
+    if (S && S.lines.length) { t.push(u.reportLines + ':'); S.lines.forEach(function (ln, i) { t.push((i + 1) + '. ' + ln.text + '  [' + ln.res.status + ']'); }); }
+    t.push(u.reportLang + ': ' + settings.lang, 'Open Door Math 2');
+    return t.join('\n');
+  }
+  function reportView() {
+    var u = ui();
+    return '<div class="row" style="margin-bottom:10px"><a class="btn small" href="#' + (S ? 'study' : '') + '">← ' + esc(S ? u.backToProblem : u.home) + '</a></div>' +
+      '<section class="card"><h1>' + esc(u.reportTitle) + '</h1><p>' + esc(u.reportIntro) + '</p>' +
+      '<textarea id="report-text" class="report-text" aria-label="' + attr(u.reportTitle) + '">' + raw(reportText()) + '</textarea>' +
+      '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="report-copy">' + esc(u.reportCopy) + '</button>' +
+      '<a class="btn" id="report-gh" href="' + REPO + '" target="_blank" rel="noopener">' + esc(u.reportGithub) + '</a></div><p id="report-msg" role="status" style="margin-top:10px"></p></section>';
+  }
+
   // ---------- render + routing ----------
   function render() {
     var hash = location.hash.replace(/^#/, '');
@@ -302,12 +348,15 @@
     else if (view === 'museum') { h = museumView(parts[1]); setNav('museum'); }
     else if (view === 'refresh') { h = refreshView(); setNav('refresh'); }
     else if (view === 'settings') { h = settingsView(); setNav('settings'); }
+    else if (view === 'report') { h = reportView(); setNav(''); }
     else if (view === 'worksheet' || view === 'key') { h = worksheetView(parts[1], +parts[2] || 1, view === 'key'); setNav(''); }
     else { h = homeView(); setNav('home'); }
     main.innerHTML = h;
+    var li = document.getElementById('line-input');
+    if (li && S && S.draft) { li.value = S.draft; updatePreview(li); }
     if (view === 'museum' && parts[1]) { var el = document.getElementById('exhibit-' + parts[1]); if (el) el.scrollIntoView(); }
     if (view === 'settings' && navigator.serviceWorker && navigator.serviceWorker.controller) {
-      var st = document.getElementById('offline-status'); if (st) st.textContent = ui().offlineReady + ' ' + ui().installHint;
+      var st = document.getElementById('offline-status'); if (st) st.innerHTML = esc(ui().offlineReady) + ' ' + esc(ui().installHint);
     }
   }
   window.addEventListener('hashchange', function () { render(); main.focus({ preventScroll: true }); window.scrollTo(0, 0); });
@@ -318,12 +367,12 @@
     var v = input.value.trim();
     if (!v) { pv.innerHTML = ''; return; }
     var text = S && S.p.kind === 'app' && input.id === 'line-input' ? C.cleanNumbers(v) : v;
-    var h = E.lineHTML(text);
+    var h = E.lineHTML(text, mathLang());
     pv.innerHTML = h == null ? '<span>' + esc(ui().cantRead) + '</span>' : esc(ui().preview) + ' <span class="math">' + h + '</span>';
   }
 
   // ---------- events ----------
-  main.addEventListener('input', function (e) { if (e.target.classList.contains('line-input')) updatePreview(e.target); });
+  main.addEventListener('input', function (e) { if (e.target.classList.contains('line-input')) { updatePreview(e.target); if (e.target.id === 'line-input') keep(e.target.value); } });
 
   main.addEventListener('click', function (e) {
     var t = e.target.closest('button, a');
@@ -342,7 +391,7 @@
         inp.value = inp.value.slice(0, s0) + ins + inp.value.slice(s1); s0 = s0 + caret;
       }
       inp.focus(); try { inp.setSelectionRange(s0, s0); } catch (err) { /* ok */ }
-      updatePreview(inp);
+      updatePreview(inp); if (inp.id === 'line-input') keep(inp.value);
       return;
     }
     var act = t.dataset.act;
@@ -350,20 +399,28 @@
       var i = +t.dataset.rung;
       if (i === 3) {
         if (!S.attempted) return;
-        S.shown = true; S.finished = true; render(); return;
+        S.shown = true; S.finished = true; keep(); render(); return;
       }
-      S.rungs[i] = !S.rungs[i]; render(); return;
+      S.rungs[i] = !S.rungs[i]; keep(); render(); return;
     }
     if (act === 'speak' && S) {
-      var lang = settings.lang === 'es' ? 'es' : 'en';
-      speak(S.p.kind === 'app' ? L(S.p.story) : E.lineWords(S.p.prompt, lang), lang);
+      hush();
+      (settings.lang === 'both' ? ['en', 'es'] : [settings.lang]).forEach(function (lang) {
+        speak(S.p.kind === 'app' ? S.p.story[lang] : E.lineWords(S.p.prompt, lang), lang);
+      });
       return;
     }
-    if (act === 'es-toggle' && S) { settings.lang = showBoth() ? 'en' : 'both'; S.esOpen = showBoth(); save('odm-settings', settings); render(); return; }
+    if (act === 'report-copy') {
+      var box = document.getElementById('report-text'), say = function (ok) { document.getElementById('report-msg').innerHTML = esc(ok ? ui().reportCopied : ui().reportManual); if (!ok) box.select(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(function () { say(true); }, function () { say(false); });
+      else say(false);
+      return;
+    }
+    if (t.id === 'report-gh') { t.href = REPO + '?title=' + encodeURIComponent('Problem report') + '&body=' + encodeURIComponent(document.getElementById('report-text').value); return; }
     if (act === 'fresh' && S) { startProblem(P.make(S.p.type)); return; }
     if (act === 'worksheet' && S) { location.hash = '#worksheet/' + S.p.type + '/' + (1 + Math.floor(Math.random() * 999999)); return; }
     if (act === 'print') { try { window.print(); } catch (err) { /* printing blocked in this preview */ } return; }
-    if (act === 'reset') { progress = {}; save('odm-progress', progress); t.textContent = '✓'; return; }
+    if (act === 'reset') { progress = {}; save('odm-progress', progress); S = null; save('odm-current', null); t.textContent = '✓'; return; }
   });
 
   main.addEventListener('submit', function (e) {
@@ -374,14 +431,15 @@
       var msg = document.getElementById('own-msg');
       if (!v) return;
       var p = P.fromText(v);
-      if (p.error) { msg.innerHTML = '<div class="feedback bad">' + esc(p.error === 'parse' ? ui().parseError : ui().notEquation) + '</div>'; return; }
+      if (p.error) { msg.innerHTML = '<div class="feedback bad">' + esc({ parse: ui().parseError, unsupported: ui().unsupported, manyLetters: ui().manyLetters, identity: ui().identity }[p.error] || ui().notEquation) + '</div>'; return; }
       startProblem(p); return;
     }
     if (f.id === 'line-form' && S) {
       var inp = document.getElementById('line-input'), text = inp.value.trim();
       if (!text) return;
-      var res = C.check(S.p, text);
+      var res = C.check(S.p, text, S.lines.filter(function (ln) { return /^(correct|extra|candidates)$/.test(ln.res.status); }).map(function (ln) { return ln.text; }));
       S.lastRes = res;
+      S.draft = res.status === 'parse' ? text : '';
       if (res.status !== 'parse') { S.lines.push({ text: S.p.kind === 'app' ? C.cleanNumbers(text) : text, res: res }); S.attempted = true; }
       if (res.status === 'correct') S.progressIdx++;
       if (res.status === 'wrong') S.wrongCount++;
@@ -389,7 +447,7 @@
         S.finished = true;
         if (!S.p.generic) { progress[S.p.type] = (progress[S.p.type] || 0) + 1; save('odm-progress', progress); }
       }
-      render();
+      keep(); render();
       var ni = document.getElementById('line-input'); if (ni) ni.focus();
       return;
     }
@@ -405,6 +463,15 @@
     if (!k) return;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     save('odm-settings', settings); applySettings(); render();
+  });
+
+  // The language switch in the top bar changes the whole page at once and keeps what is typed.
+  document.getElementById('lang-switch').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var typed = Array.prototype.map.call(main.querySelectorAll('input.line-input, textarea'), function (i) { return i.value; });
+    hush();
+    settings.lang = b.dataset.lang; save('odm-settings', settings); applySettings(); render();
+    Array.prototype.forEach.call(main.querySelectorAll('input.line-input'), function (i, n) { if (typed[n]) { i.value = typed[n]; updatePreview(i); } });
   });
 
   // ---------- offline ----------

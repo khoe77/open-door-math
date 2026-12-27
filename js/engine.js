@@ -36,6 +36,7 @@
         var k = i; while (k < s.length && /[a-zA-Z]/.test(s[k])) k++;
         var orig = s.slice(i, k), word = orig.toLowerCase();
         i = k;
+        if (/^(sin|cos|tan|sec|csc|cot|arc\w*|abs|sen|lim|dx|dy)$/.test(word)) throw new Error('unsupported');
         // split words like "xln" or "2xe" into known pieces
         while (word.length) {
           if (word.indexOf('sqrt') === 0) { out.push({ t: 'fn', v: 'sqrt' }); word = word.slice(4); orig = orig.slice(4); continue; }
@@ -221,11 +222,25 @@
     return hasVar(n.a) || hasVar(n.b);
   }
 
+  // Which letters does this expression use?
+  function varsOf(n, out) {
+    out = out || [];
+    if (!n) return out;
+    if (n.k === 'var' && out.indexOf(n.v) < 0) out.push(n.v);
+    varsOf(n.a, out); varsOf(n.b, out);
+    return out;
+  }
+
   // ---------- Evaluate ----------
+  // x is a number (used for every letter) or a table of letters, e.g. { x: 2, u: 8 }.
+  function lookup(name, x) {
+    if (typeof x === 'number') return x;
+    return Object.prototype.hasOwnProperty.call(x, name) ? x[name] : NaN;
+  }
   function evaluate(n, x) {
     switch (n.k) {
       case 'num': return n.v;
-      case 'var': return x;
+      case 'var': return lookup(n.v, x);
       case 'const': return n.v === 'e' ? Math.E : Math.PI;
       case 'paren': return evaluate(n.a, x);
       case 'neg': return -evaluate(n.a, x);
@@ -300,12 +315,13 @@
   }
 
   // Pretty-print a whole line (equation, answers, expression) from typed text.
-  function lineHTML(src) {
+  function lineHTML(src, lang) {
+    var or = ' &nbsp;' + (lang === 'es' ? 'o' : 'or') + '&nbsp; ';
     try {
       var L = parseLine(src);
       if (L.kind === 'equation') return toHTML(L.lhs) + ' = ' + toHTML(L.rhs);
-      if (L.kind === 'equations') return L.list.map(function (p) { return toHTML(p.lhs) + ' = ' + toHTML(p.rhs); }).join(' &nbsp;or&nbsp; ');
-      if (L.kind === 'answers') return L.values.map(function (v) { return '<i>' + L.name + '</i> = ' + toHTML(v); }).join(' &nbsp;or&nbsp; ');
+      if (L.kind === 'equations') return L.list.map(function (p) { return toHTML(p.lhs) + ' = ' + toHTML(p.rhs); }).join(or);
+      if (L.kind === 'answers') return L.values.map(function (v) { return '<i>' + L.name + '</i> = ' + toHTML(v); }).join(or);
       if (L.kind === 'expression') return toHTML(L.expr);
       return '';
     } catch (e) { return null; }
@@ -357,30 +373,151 @@
   }
 
   // ---------- Checking ----------
+  // Relative comparison, so that 0.000000002 and 0 are not "the same".
   function close(a, b, tol) {
-    tol = tol || 1e-6;
     if (!isFinite(a) || !isFinite(b)) return false;
-    return Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
+    return Math.abs(a - b) <= Math.max(1e-12, (tol || 1e-6) * Math.max(Math.abs(a), Math.abs(b)));
+  }
+
+  /* Safe values. Each value is kept as a sign and a natural log of its size, so 2^(-5000) and 10^400
+   * never collapse to 0 or infinity. m is the log of the size of the pieces that went into it: it says
+   * how much rounding noise to expect after a subtraction. null means "not defined". */
+  var NONE = -Infinity;
+  function sv(s, l, m) { return { s: s, l: l, m: m }; }
+  function sNum(v) { return v === 0 ? sv(0, NONE, NONE) : sv(v < 0 ? -1 : 1, Math.log(Math.abs(v)), Math.log(Math.abs(v))); }
+  function sVal(a) { return a.s === 0 ? 0 : a.s * Math.exp(a.l); }
+  function lse(p, q) { if (p === NONE) return q; if (q === NONE) return p; var hi = Math.max(p, q); return hi + Math.log1p(Math.exp(Math.min(p, q) - hi)); }
+  function sAdd(a, b) {
+    var m = lse(a.m, b.m);
+    if (a.s === 0) return sv(b.s, b.l, m);
+    if (b.s === 0) return sv(a.s, a.l, m);
+    var hi = a.l >= b.l ? a : b, lo = hi === a ? b : a;
+    if (a.s === b.s) return sv(a.s, lse(a.l, b.l), m);
+    if (hi.l === lo.l) return sv(0, NONE, m);
+    return sv(hi.s, hi.l + Math.log1p(-Math.exp(lo.l - hi.l)), m);
+  }
+  function sNeg(a) { return sv(-a.s, a.l, a.m); }
+  // absLog: read log(M) as log|M|, to find the impostor answers that the algebra would produce.
+  function sEval(n, x, absLog) {
+    var a, b, v, e;
+    if (n.k === 'num') return sNum(n.v);
+    if (n.k === 'const') return sNum(n.v === 'e' ? Math.E : Math.PI);
+    if (n.k === 'var') { v = lookup(n.v, x); return isFinite(v) ? sNum(v) : null; }
+    a = sEval(n.a, x, absLog); if (!a) return null;
+    if (n.k === 'paren') return a;
+    if (n.k === 'neg') return sNeg(a);
+    if (n.k === 'fn') {
+      if (n.f === 'exp') { v = sVal(a); return isFinite(v) ? sv(1, v, v + Math.max(0, a.m)) : null; }
+      if (n.f === 'sqrt') { if (a.s < 0) return null; return a.s === 0 ? sv(0, NONE, a.m / 2) : sv(1, a.l / 2, a.m - a.l / 2); }
+      if (a.s === 0 || (a.s < 0 && !absLog)) return null;
+      var lb = n.f === 'log' ? Math.log(n.base) : 1;
+      if (!isFinite(lb) || lb === 0) return null;
+      e = sNum(a.l / lb); e.m = Math.max(e.l, a.m - a.l - Math.log(Math.abs(lb)));
+      return e;
+    }
+    b = sEval(n.b, x, absLog); if (!b) return null;
+    switch (n.k) {
+      case 'add': return sAdd(a, b);
+      case 'sub': return sAdd(a, sNeg(b));
+      case 'mul': return a.s * b.s === 0 ? sv(0, NONE, a.m + b.m) : sv(a.s * b.s, a.l + b.l, a.m + b.m);
+      case 'div': if (b.s === 0) return null; return a.s === 0 ? sv(0, NONE, a.m - b.l) : sv(a.s * b.s, a.l - b.l, a.m + b.m - 2 * b.l);
+      case 'pow': {
+        e = sVal(b); if (!isFinite(e)) return null;
+        if (a.s === 0) return e > 0 ? sv(0, NONE, a.m === NONE ? NONE : a.m * e) : (e === 0 ? sNum(1) : null);
+        var sign = 1, whole = Math.round(e);
+        if (a.s < 0) { if (Math.abs(e - whole) > 1e-12) return null; sign = whole % 2 ? -1 : 1; }
+        v = e * a.l;
+        var noise = Math.max(0, e === 0 ? 0 : Math.log(Math.abs(e)) + a.m - a.l, a.l === 0 ? 0 : b.m + Math.log(Math.abs(a.l)));
+        return sv(sign, v, v + noise);
+      }
+    }
+    return null;
+  }
+  // lhs - rhs, and how big that is compared with its pieces (rel is a log: -20 means "practically 0").
+  function gap(eq, x, absLog) {
+    var l = sEval(eq.lhs, x, absLog); if (!l) return null;
+    var r = sEval(eq.rhs, x, absLog); if (!r) return null;
+    var d = sAdd(l, sNeg(r));
+    d.rel = d.s === 0 ? NONE : d.l - d.m;
+    return d;
   }
   // Does x = v make lhs = rhs?
-  function satisfies(eq, v) {
-    var l = evaluate(eq.lhs, v), r = evaluate(eq.rhs, v);
-    return close(l, r, 1e-6);
+  function satisfies(eq, v, tol) {
+    var d = gap(eq, v);
+    return !!d && d.rel <= Math.log(tol || 1e-8);
   }
-  // Is the equation true for every x (e.g. "x = x")?  Tested at several points.
+  // Is the equation true for every value of its letters (e.g. "x = x")?  Tested at several points.
   function isIdentity(eq) {
-    var pts = [1.37, 2.71, 4.13, 7.9, 11.3], ok = 0, tried = 0;
+    var pts = [0.37, 1.37, 2.71, 4.13, 7.9, 11.3, -1.3], names = varsOf(eq.rhs, varsOf(eq.lhs)), ok = 0, tried = 0;
     pts.forEach(function (p) {
-      var l = evaluate(eq.lhs, p), r = evaluate(eq.rhs, p);
-      if (isFinite(l) && isFinite(r)) { tried++; if (close(l, r, 1e-9)) ok++; }
+      var env = {}; names.forEach(function (nm, i) { env[nm] = p + i * 0.618; });
+      var d = gap(eq, env);
+      if (d) { tried++; if (d.rel <= Math.log(1e-10)) ok++; }
     });
     return tried >= 3 && ok === tried;
+  }
+
+  // ---------- Solve any one-letter equation by searching ----------
+  var GRID = null;
+  function grid() {
+    if (GRID) return GRID;
+    var g = [], i, v;
+    for (i = -3000; i <= 3000; i++) g.push(i / 50);                                 // -60 to 60, closely
+    for (i = 1; i <= 270; i++) { v = 60 * Math.pow(10, i / 20); g.push(v, -v); }   // out to about 10^15
+    for (i = 17; i <= 140; i++) { v = Math.pow(10, -i / 10); g.push(v, -v); }      // in to about 10^-14
+    GRID = g.sort(function (p, q) { return p - q; });
+    return GRID;
+  }
+  function solve(eq, absLog) {
+    var ZERO = Math.log(1e-12), roots = [], pts = grid().slice(), i, k;
+    function f(x) { return gap(eq, x, absLog); }
+    function isZero(d) { return d.rel <= ZERO; }
+    function add(r) {
+      var w = Math.round(r);
+      if (Math.abs(r - w) <= 1e-9 * Math.max(1, Math.abs(r)) && satisfiesAt(w)) r = w;
+      if (!roots.some(function (q) { return Math.abs(q - r) <= 1e-7 * Math.max(Math.abs(r), 1e-9); })) roots.push(r);
+    }
+    function satisfiesAt(x) { var d = f(x); return !!d && d.rel <= Math.log(1e-8); }
+    // Look closely next to every edge of the domain (where a log starts to exist).
+    var ds = pts.map(f), extra = [];
+    for (i = 1; i < pts.length; i++) {
+      if (!ds[i] === !ds[i - 1]) continue;
+      var good = ds[i] ? pts[i] : pts[i - 1], bad = ds[i] ? pts[i - 1] : pts[i], span = Math.abs(good - bad), dir = good > bad ? 1 : -1;
+      for (k = 0; k < 100; k++) { var mid = (good + bad) / 2; if (mid === good || mid === bad) break; if (f(mid)) good = mid; else bad = mid; }
+      for (k = 1; k <= 56; k++) extra.push(good + dir * span * Math.pow(10, -k / 4));
+    }
+    if (extra.length) { pts = pts.concat(extra).sort(function (p, q) { return p - q; }); ds = pts.map(f); }
+    for (i = 1; i < pts.length && roots.length < 40; i++) {
+      var A = ds[i - 1], B = ds[i], C = ds[i + 1];
+      if (!B) continue;
+      if (isZero(B)) { // a true root stands alone; a run of zeros is only a curve flattening out
+        if (i < pts.length - 1 && !(A && isZero(A)) && !(C && isZero(C)) && (A || C)) add(pts[i]);
+        continue;
+      }
+      if (A && !isZero(A) && A.s !== B.s) {
+        var lo = pts[i - 1], hi = pts[i];
+        for (k = 0; k < 200; k++) { var m = (lo + hi) / 2; if (m === lo || m === hi) break; var dm = f(m); if (!dm) break; if (dm.s === 0) { lo = hi = m; break; } if (dm.s === A.s) lo = m; else hi = m; }
+        var dl = f(lo), dh = f(hi), best = dl && (!dh || dl.rel <= dh.rel) ? lo : hi, db = f(best);
+        if (db && db.rel <= Math.log(1e-6)) add(best); // otherwise it was a jump, like 1/(x-2) at x = 2
+      } else if (A && C && !isZero(A) && !isZero(C) && A.s === B.s && B.s === C.s && B.l < A.l && B.l < C.l) {
+        // the curve may touch 0 without crossing it
+        var p = pts[i - 1], q = pts[i + 1], G = 0.6180339887498949;
+        for (k = 0; k < 90; k++) {
+          var x1 = q - G * (q - p), x2 = p + G * (q - p), f1 = f(x1), f2 = f(x2);
+          if (!f1 || !f2) break;
+          if (f1.l < f2.l) q = x2; else p = x1;
+        }
+        var r = (p + q) / 2, dr = f(r);
+        if (dr && isZero(dr)) add(r);
+      }
+    }
+    return roots.sort(function (a, b) { return a - b; });
   }
 
   var api = {
     tokenize: tokenize, parseExpression: parseExpression, parseLine: parseLine, evaluate: evaluate,
     toHTML: toHTML, lineHTML: lineHTML, lineWords: lineWords, toWords: toWords,
-    satisfies: satisfies, isIdentity: isIdentity, close: close, hasVar: hasVar, fmtNum: fmtNum
+    varsOf: varsOf, solve: solve, satisfies: satisfies, isIdentity: isIdentity, close: close, hasVar: hasVar, fmtNum: fmtNum
   };
   root.ODM = root.ODM || {};
   root.ODM.engine = api;

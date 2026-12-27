@@ -176,3 +176,21 @@ details.exhibit dt { font-weight: 600; margin-top: 8px; }
   .card { border: 0; padding: 0; }
 }
 main:focus, main:focus-visible { outline: none; }
+
+/* Language switch: on every page */
+.lang { display: inline-flex; border: 1px solid rgba(255,255,255,0.65); border-radius: 10px; overflow: hidden; }
+.lang button { min-height: 40px; padding: 4px 12px; border: 0; background: transparent; color: #fff; cursor: pointer; font-size: 0.88rem; }
+.lang button + button { border-left: 1px solid rgba(255,255,255,0.4); }
+.lang button[aria-pressed='true'] { background: #fff; color: #0f3f43; font-weight: 700; }
+.lang button:focus-visible { outline-offset: -3px; }
+:root[data-theme='dark'] .top, :root[data-theme='auto'] .top { color: #fff; }
+@media (prefers-color-scheme: dark) { :root[data-theme='auto'] .top { background: #0d3f43; } }
+/* Second language beside or under the first */
+.es2 { color: var(--quiet); font-weight: 400; }
+.es2::before { content: ' · '; }
+h1 .es2, h2 .es2, h3 .es2, p > .es2, .t-name .es2, .rung .es2, .small > .es2 { display: block; font-size: 0.88em; }
+h1 .es2::before, h2 .es2::before, h3 .es2::before, p > .es2::before, .t-name .es2::before, .rung .es2::before, .small > .es2::before { content: none; }
+.btn.primary .es2, .nav .es2 { color: inherit; opacity: 0.92; }
+.nav .es2 { display: block; font-size: 0.78rem; } .nav .es2::before { content: none; }
+.report-text { width: 100%; min-height: 240px; padding: 10px 12px; border: 2px solid var(--quiet); border-radius: 10px; background: var(--card); color: var(--ink); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; }
+@media (max-width: 560px) { .top-inner { gap: 8px; } .nav { order: 3; width: 100%; } .nav a { padding: 6px 5px; font-size: 0.8rem; } .nav { gap: 2px; } }
