@@ -25,7 +25,9 @@ six equation types from the Exam 3 review, four local story problems, the Mistak
 | `js/content.js` | Mistake Museum, refreshers, screen text (EN/ES) |
 | `js/app.js` | Screens and interaction |
 | `sw.js`, `manifest.json` | Offline support and install as an app |
-| `test/run.js` | `node test/run.js` checks 4,000 generated problems |
+| `test/run.js` | `node test/run.js` checks 400 generated problems and every example from the review |
+
+See `CHANGELOG.md` for what changed and why.
 
 ## Run locally
 
