@@ -336,31 +336,36 @@
   };
   function toWords(n, lang) {
     var W = WORDS[lang] || WORDS.en;
+    function strip(m) { while (m.k === 'paren') m = m.a; return m; }
     function w(m) { return toWords(m, lang); }
+    // Anything with + or - inside gets "the quantity ...," so its start and end can be heard.
+    function group(m) { m = strip(m); return m.k === 'add' || m.k === 'sub' ? W.qty + ' ' + w(m) + ',' : w(m); }
+    function part(m) { var q = strip(m); return q.k === 'add' || q.k === 'sub' || q.k === 'mul' || q.k === 'div' ? W.qty + ' ' + w(q) + ',' : w(q); }
     switch (n.k) {
       case 'num': return fmtNum(n.v, n.text);
-      case 'var': return W.x;
+      case 'var': return n.v === 'x' ? W.x : n.v;
       case 'const': return n.v === 'e' ? 'e' : 'pi';
-      case 'paren': return W.qty + ' ' + w(n.a) + ',';
-      case 'neg': return W.neg + ' ' + w(n.a);
+      case 'paren': return group(n);
+      case 'neg': return W.neg + ' ' + group(n.a);
       case 'add': return w(n.a) + ' ' + W.plus + ' ' + w(n.b);
-      case 'sub': return w(n.a) + ' ' + W.minus + ' ' + w(n.b);
+      case 'sub': return w(n.a) + ' ' + W.minus + ' ' + group(n.b);
       case 'mul':
         if (n.a.k === 'num' && (n.b.k === 'var' || n.b.k === 'const')) return w(n.a) + ' ' + w(n.b);
-        return w(n.a) + ' ' + W.times + ' ' + w(n.b);
-      case 'div': return w(n.a) + ' ' + W.over + ' ' + w(n.b);
+        return group(n.a) + ' ' + W.times + ' ' + group(n.b);
+      case 'div': return part(n.a) + ' ' + W.over + ' ' + part(n.b);
       case 'pow':
-        if (n.b.k === 'num' && n.b.v === 2) return w(n.a) + ' ' + W.sq;
-        return w(n.a) + ' ' + W.pow + ' ' + w(n.b) + ',';
+        if (n.b.k === 'num' && n.b.v === 2) return part(n.a) + ' ' + W.sq;
+        return part(n.a) + ' ' + W.pow + ' ' + group(n.b) + ',';
       case 'fn':
-        if (n.f === 'ln') return W.ln + ' ' + w(n.a) + ',';
-        if (n.f === 'sqrt') return W.sqrt + ' ' + w(n.a) + ',';
-        if (n.f === 'log') return (n.base === 10 ? W.log : W.logb + ' ' + baseText(n.base) + ' ' + W.of) + ' ' + w(n.a) + ',';
-        return n.f + ' ' + w(n.a);
+        if (n.f === 'ln') return W.ln + ' ' + part(n.a) + ',';
+        if (n.f === 'sqrt') return W.sqrt + ' ' + part(n.a) + ',';
+        if (n.f === 'log') return (n.base === 10 ? W.log : W.logb + ' ' + baseText(n.base) + ' ' + W.of) + ' ' + part(n.a) + ',';
+        return n.f + ' ' + part(n.a);
     }
     return '';
   }
-  function lineWords(src, lang) {
+  function tidyWords(s) { return s.replace(/,(\s*,)+/g, ',').replace(/,\s*$/, '').replace(/\s+/g, ' ').replace(/ a el /g, ' al '); }
+  function rawWords(src, lang) {
     var W = WORDS[lang] || WORDS.en;
     try {
       var L = parseLine(src);
@@ -371,6 +376,7 @@
     } catch (e) { /* fall through */ }
     return String(src);
   }
+  function lineWords(src, lang) { return tidyWords(rawWords(src, lang)); }
 
   // ---------- Checking ----------
   // Relative comparison, so that 0.000000002 and 0 are not "the same".
@@ -517,7 +523,7 @@
   var api = {
     tokenize: tokenize, parseExpression: parseExpression, parseLine: parseLine, evaluate: evaluate,
     toHTML: toHTML, lineHTML: lineHTML, lineWords: lineWords, toWords: toWords,
-    varsOf: varsOf, solve: solve, satisfies: satisfies, isIdentity: isIdentity, close: close, hasVar: hasVar, fmtNum: fmtNum
+    varsOf: varsOf, solve: solve, sEval: sEval, satisfies: satisfies, isIdentity: isIdentity, close: close, hasVar: hasVar, fmtNum: fmtNum
   };
   root.ODM = root.ODM || {};
   root.ODM.engine = api;

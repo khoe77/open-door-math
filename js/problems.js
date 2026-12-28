@@ -47,7 +47,7 @@
       var p = pr[0], a = pr[1], b = pr[2], L = pr[3], R = pr[4];
       var ans = frac(b, a);
       return {
-        type: 't1', prompt: L + '^x = ' + R, solutions: [b / a], extraneous: [], exact: 'x = ' + ans, approx: null,
+        type: 't1', par: { b: L, N: R, c: 0 }, prompt: L + '^x = ' + R, solutions: [b / a], extraneous: [], exact: 'x = ' + ans, approx: null,
         nudge: T(L + ' and ' + R + ' are both powers of the same number. Which one?', L + ' y ' + R + ' son potencias del mismo número. ¿De cuál?'),
         method: T('Common base: write both sides as powers of ' + p + ', then set the exponents equal.', 'Base común: escribe ambos lados como potencias de ' + p + ' y luego iguala los exponentes.'),
         steps: [
@@ -73,7 +73,7 @@
     ];
     if (c !== 0) steps.push(S('x = ' + sol, (c > 0 ? 'Subtract ' + c : 'Add ' + (-c)) + ' on both sides.', (c > 0 ? 'Resta ' + c : 'Suma ' + (-c)) + ' en ambos lados.'));
     return {
-      type: 't1', prompt: lhs + ' = ' + N, solutions: [sol], extraneous: [], exact: 'x = ' + sol, approx: null,
+      type: 't1', par: { b: base, N: N, n: n, c: c }, prompt: lhs + ' = ' + N, solutions: [sol], extraneous: [], exact: 'x = ' + sol, approx: null,
       nudge: T('Can you write ' + N + ' as a power of ' + base + '?', '¿Puedes escribir ' + N + ' como una potencia de ' + base + '?'),
       method: T('Common base: write both sides with base ' + base + ', then set the exponents equal.', 'Base común: escribe ambos lados con base ' + base + ' y luego iguala los exponentes.'),
       steps: steps,
@@ -90,7 +90,7 @@
       var N = o.N || ri(10, 60); while (!o.N && Math.abs(Math.log(N) / Math.log(b) - Math.round(Math.log(N) / Math.log(b))) < 1e-9) N++;
       var v = Math.log(N) / Math.log(b);
       return {
-        type: 't2', prompt: b + '^x = ' + N, solutions: [v], extraneous: [], exact: 'x = ln ' + N + '/ln ' + b, approx: round(v, 3),
+        type: 't2', par: { b: b, N: N }, prompt: b + '^x = ' + N, solutions: [v], extraneous: [], exact: 'x = ln ' + N + '/ln ' + b, approx: round(v, 3),
         nudge: T(N + ' is not a whole power of ' + b + '. What tool brings an exponent down?', N + ' no es una potencia exacta de ' + b + '. ¿Qué herramienta baja un exponente?'),
         method: T('Take the natural log (ln) of both sides, then use the power rule to bring x down.', 'Saca el logaritmo natural (ln) de ambos lados y usa la regla de la potencia para bajar la x.'),
         steps: [
@@ -108,7 +108,7 @@
     var xc = '(x' + plusC(c) + ')', mc = c > 0 ? '-' + c : String(-c), pc = c > 0 ? ' + ' + c : ' - ' + (-c);
     var sol = -c * Math.log(a) / (Math.log(a) - Math.log(bb));
     return {
-      type: 't2', prompt: a + '^' + xc + ' = ' + bb + '^x', solutions: [sol], extraneous: [],
+      type: 't2', par: { two: true, a: a, b: bb, c: c }, prompt: a + '^' + xc + ' = ' + bb + '^x', solutions: [sol], extraneous: [],
       exact: 'x = ' + mc + 'ln ' + a + '/(ln ' + a + ' - ln ' + bb + ')', approx: round(sol, 3),
       nudge: T('The bases ' + a + ' and ' + bb + ' are not powers of the same number. How can you get x out of the exponents?', 'Las bases ' + a + ' y ' + bb + ' no son potencias del mismo número. ¿Cómo sacas la x de los exponentes?'),
       method: T('Take ln of both sides, bring the exponents down with the power rule, then gather the x terms and factor out x.', 'Saca ln de ambos lados, baja los exponentes con la regla de la potencia, junta los términos con x y factoriza la x.'),
@@ -134,7 +134,7 @@
     var mid = s === 0 ? '' : (s > 0 ? ' - ' + (s === 1 ? '' : s) + 'e^x' : ' + ' + (-s === 1 ? '' : -s) + 'e^x');
     var mid0 = mid;
     return {
-      type: 't3', prompt: 'e^(2x)' + mid + ' = ' + P, solutions: [Math.log(r1)], extraneous: [], exact: 'x = ln ' + r1, approx: round(Math.log(r1), 3),
+      type: 't3', par: { r1: r1, r2: r2, s: s, P: P }, prompt: 'e^(2x)' + mid + ' = ' + P, solutions: [Math.log(r1)], extraneous: [], exact: 'x = ln ' + r1, approx: round(Math.log(r1), 3),
       nudge: T('Look at e^(2x). Can you write it using e^x?', 'Mira e^(2x). ¿Puedes escribirlo usando e^x?'),
       method: T('Substitution: e^(2x) = (e^x)^2, so let u = e^x. Solve the quadratic in u, then undo with ln.', 'Sustitución: e^(2x) = (e^x)^2, así que sea u = e^x. Resuelve la cuadrática en u y luego deshaz con ln.'),
       steps: [
@@ -158,7 +158,7 @@
     if (form === 'ln') {
       var c = o.c || ri(1, 6), k = o.k || ri(1, 4), sol = Math.exp(k) - c;
       return {
-        type: 't4', prompt: 'ln(x' + plusC(c) + ') = ' + k, solutions: [sol], extraneous: [], exact: 'x = e^' + k + plusC(-c), approx: round(sol, 3),
+        type: 't4', par: { ln: true, c: c, k: k }, prompt: 'ln(x' + plusC(c) + ') = ' + k, solutions: [sol], extraneous: [], exact: 'x = e^' + k + plusC(-c), approx: round(sol, 3),
         nudge: T('ln means log base e. What does ln M = ' + k + ' say about M?', 'ln es el logaritmo en base e. ¿Qué dice ln M = ' + k + ' sobre M?'),
         method: T('Rewrite in exponential form: ln M = k means M = e^k.', 'Reescribe en forma exponencial: ln M = k significa M = e^k.'),
         steps: [
@@ -184,7 +184,7 @@
     if (c2 !== 0) steps.push(S((a === 1 ? 'x' : a + 'x') + ' = ' + (P - c2), (c2 > 0 ? 'Subtract ' + c2 : 'Add ' + (-c2)) + ' on both sides.', (c2 > 0 ? 'Resta ' + c2 : 'Suma ' + (-c2)) + ' en ambos lados.'));
     if (a !== 1) steps.push(S('x = ' + ans, 'Divide by ' + a + '.', 'Divide entre ' + a + '.'));
     return {
-      type: 't4', prompt: lg(b) + '(' + arg + ') = ' + k, solutions: [sol2], extraneous: [], exact: 'x = ' + ans, approx: null,
+      type: 't4', par: { b: b, k: k, a: a, c: c2 }, prompt: lg(b) + '(' + arg + ') = ' + k, solutions: [sol2], extraneous: [], exact: 'x = ' + ans, approx: null,
       nudge: T('What does a log equal to a number tell you? Try rewriting it without the log.', '¿Qué te dice un logaritmo igual a un número? Intenta reescribirlo sin el logaritmo.'),
       method: T('Rewrite in exponential form: log_b(M) = k means M = b^k.' + (b === 10 ? ' "log" with no base means base 10.' : ''), 'Reescribe en forma exponencial: log_b(M) = k significa M = b^k.' + (b === 10 ? ' "log" sin base significa base 10.' : '')),
       steps: steps,
@@ -203,7 +203,7 @@
     var ans = frac(c * P, P - 1);
     var L = lg(b);
     return {
-      type: 't5', prompt: L + '(x) - ' + L + '(x - ' + c + ') = ' + k, solutions: [sol], extraneous: [], exact: 'x = ' + ans, approx: Number.isInteger(sol) ? null : round(sol, 3),
+      type: 't5', par: { b: b, k: k, c: c }, prompt: L + '(x) - ' + L + '(x - ' + c + ') = ' + k, solutions: [sol], extraneous: [], exact: 'x = ' + ans, approx: Number.isInteger(sol) ? null : round(sol, 3),
       nudge: T('Two logs with the same base are being subtracted. Which log rule combines them?', 'Se restan dos logaritmos con la misma base. ¿Qué regla los combina?'),
       method: T('Quotient rule: log M - log N = log(M/N). Then rewrite in exponential form and solve.', 'Regla del cociente: log M - log N = log(M/N). Luego reescribe en forma exponencial y resuelve.'),
       steps: [
@@ -212,10 +212,10 @@
         S('x = ' + P + '(x - ' + c + ')', 'Multiply both sides by (x - ' + c + ').', 'Multiplica ambos lados por (x - ' + c + ').'),
         S('x = ' + P + 'x - ' + (P * c), 'Distribute.', 'Distribuye.'),
         S('x - ' + P + 'x = -' + (P * c), 'Move the x terms to one side.', 'Pasa los términos con x a un lado.'),
-        S('-' + (P - 1) + 'x = -' + (P * c), 'Combine like terms.', 'Combina términos semejantes.'),
+        S('-' + (P === 2 ? '' : P - 1) + 'x = -' + (P * c), 'Combine like terms.', 'Combina términos semejantes.'),
         S('x = ' + ans, 'Divide both sides by -' + (P - 1) + '.', 'Divide ambos lados entre -' + (P - 1) + '.')
       ],
-      check: T('Both log arguments must be positive: x > 0 and x - ' + c + ' > 0. x = ' + ans + ' ≈ ' + round(sol, 3) + ' is bigger than ' + c + ', so it works.', 'Ambos argumentos deben ser positivos: x > 0 y x - ' + c + ' > 0. x = ' + ans + ' ≈ ' + round(sol, 3) + ' es mayor que ' + c + ', así que funciona.'),
+      check: T('Both log arguments must be positive: x > 0 and x - ' + c + ' > 0. x = ' + ans + (Number.isInteger(sol) ? '' : ' ≈ ' + round(sol, 3)) + ' is bigger than ' + c + ', so it works.', 'Ambos argumentos deben ser positivos: x > 0 y x - ' + c + ' > 0. x = ' + ans + (Number.isInteger(sol) ? '' : ' ≈ ' + round(sol, 3)) + ' es mayor que ' + c + ', así que funciona.'),
       section: '4.6', refreshers: [], exhibits: [12, 13]
     };
   }
@@ -228,7 +228,7 @@
     var P = Math.pow(b, k), c = r1 + r2, L = lg(b);
     var cx = c === 1 ? 'x' : c + 'x';
     return {
-      type: 't6', prompt: L + '(x) + ' + L + '(x - ' + c + ') = ' + k, solutions: [r1], extraneous: [r2], exact: 'x = ' + r1, approx: null,
+      type: 't6', par: { b: b, k: k, c: c, r1: r1, r2: r2 }, prompt: L + '(x) + ' + L + '(x - ' + c + ') = ' + k, solutions: [r1], extraneous: [r2], exact: 'x = ' + r1, approx: null,
       nudge: T('Two logs with the same base are being added. Which log rule combines them?', 'Se suman dos logaritmos con la misma base. ¿Qué regla los combina?'),
       method: T('Product rule: log M + log N = log(MN). Rewrite in exponential form, solve the quadratic, then check every answer in the original.', 'Regla del producto: log M + log N = log(MN). Reescribe en forma exponencial, resuelve la cuadrática y comprueba cada respuesta en la original.'),
       steps: [

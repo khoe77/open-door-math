@@ -64,7 +64,7 @@ m.push(['typed log(2x)=4', P.fromText('log(2x) = 4').type === 't4']);
 for (const [name, ok] of m) { if (!ok) { fails++; console.log('FAIL mistake:', name); } }
 
 // ---------- Review of December 27, 2026: every example that failed, kept as a test ----------
-require('../js/content.js');
+require('../js/content.js'); require('../js/graphs.js');
 let r = 0;
 function expect(item, got, want) { r++; if (String(got) !== String(want)) { fails++; console.log(`FAIL review item ${item}: got ${got}, want ${want}`); } }
 function lines(item, prompt, list) { // each accepted line becomes history for the next
@@ -99,6 +99,39 @@ lines(7, 'log(x) + log(x+3) = 1', [['x(x+3) = 10', 'correct'], ['x = 2 or x = -5
 expect(29, P.fromText('sin(x) = 1').error, 'unsupported');
 const UI = ODM.content.UI;
 expect('10 same words in both languages', Object.keys(UI.en).sort().join(), Object.keys(UI.es).sort().join());
+
+// ---------- Round 2: teaching quality ----------
+const msg = (q, text, past) => C.check(P.fromText(q), text, past || []).msg.en;
+const says = (item, q, text, part) => expect(`${item} [${q}] ${text}`, msg(q, text).includes(part), true);
+says(25, '3^x = 20', 'x = ln(20/3)', 'not the same as');
+says(25, '3^x = 20', 'x = ln 3/ln 20', 'upside down');
+says(25, '5^x = 625', 'x = 125', 'not 5 times x');
+says(25, 'log(2x) = 4', '2x = 40', 'multiplied 10 by 4');
+says(25, 'log(2x) = 4', '2x = 4', 'cannot just be dropped');
+says(25, 'log_3(x) + log_3(x - 8) = 2', 'x^2 - 8x + 9 = 0', 'its sign changes');
+says(25, 'log_3(x) + log_3(x - 8) = 2', '(x+9)(x-1) = 0', 'signs in the factors');
+says(25, 'log_2(x) - log_2(x - 2) = 1', 'x = 2x + 4', 'Check the signs on the right');
+says(25, 'e^(2x) - 5e^x = 24', 'x = 8', 'That is e^x, not x');
+lines(26, '3^x = 20', [['x = 2.73', 'extra'], ['x = 2.72', 'wrong'], ['x = 2.727', 'done']]);
+const at = (q, past) => C.position(P.fromText(q), past);
+expect('22 no line yet', at('log_3(x) + log_3(x - 8) = 2', []), -1);
+expect('22 rearranged', at('log_3(x) + log_3(x - 8) = 2', ['x^2 - 8x = 9']), 1);
+expect('22 swapped factors', at('log_3(x) + log_3(x - 8) = 2', ['(x+1)(x-9) = 0']), 3);
+expect('22 line in u', at('e^(2x) - 5e^x = 24', ['u^2 - 5u - 24 = 0']), 0);
+expect('22 other route', at('log_2(x) - log_2(x - 2) = 1', ['x^2 = 16']), -1);
+for (let i = 0; i < 5; i++) for (const t of P.TYPES) { const p = P.make(t.id); p.steps.forEach((s, k) => expect(`22 ${t.id} step ${k}`, C.position(p, [s.math]), k)); }
+expect('47 grouping', E.lineWords('log_2(x - 2) = 1', 'en'), 'log base 2 of the quantity x minus 2, equals 1');
+expect('47 letters', E.lineWords('A = 5t', 'es'), 'A es igual a 5 t');
+// correct lines, rearranged, must never be called wrong
+for (const id of ['t1', 't2', 't3', 't4', 't5', 't6']) for (let i = 0; i < 4; i++) { const p = P.make(id); for (const s of p.steps) {
+  if (/ or /.test(s.math) || (/^x = [-\d.]+$/.test(s.math) && p.approx)) continue;
+  const k = s.math.indexOf('='), a = s.math.slice(0, k), b = s.math.slice(k + 1);
+  for (const l of [`${b} = ${a}`, `(${a}) - (${b}) = 0`, `(${a}) + 5 = (${b}) + 5`]) expect(`rearranged ${p.prompt}: ${l}`, /correct|done|extra|candidates/.test(C.check(p, l).status), true);
+} }
+// every problem type has a picture, before and after
+const kit = { esc: String, attr: String, L: (o) => typeof o === 'string' ? o : o.en, both: (o) => o.en, math: String };
+for (const t of P.TYPES) for (const d of [false, true]) { const g = ODM.graphs.forProblem(P.make(t.id), d, kit); expect(`12-15 ${t.id}`, g.includes('<svg') && !/NaN|undefined|Infinity/.test(g), true); }
+for (const id of ['12', '13', '14', '15', 'substitution', 'quadratic']) expect('graph ' + id, /NaN|undefined/.test(ODM.graphs.fixed(id, kit)) || !ODM.graphs.fixed(id, kit), false);
 P.setSeed(null);
 console.log(r + ' review checks');
 console.log(`${n} generated problems, ${m.length} mistake checks, ${fails} failures`);
