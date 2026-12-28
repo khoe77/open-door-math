@@ -80,7 +80,78 @@
     es: ['El Cero Perdido (dividir entre x)', 'El Desplazamiento al Revés', 'La Desigualdad que No Se Volteó', 'La Inversa que Era un Recíproco', 'El Hueco que Nadie Vio', 'y seis más']
   };
 
+  // Each refresher has several quick-check questions. answer: an expression checked by value,
+  // or a word (yes/no); places: how many decimal places a calculator answer needs.
+  function Q(en, es, answer, whyEn, whyEs, places) { return { q: { en: en, es: es }, answer: answer, why: { en: whyEn, es: whyEs }, places: places }; }
   var REFRESHERS = {
+    logs: {
+      name: { en: 'What is a log?', es: '¿Qué es un logaritmo?' },
+      intro: { en: 'A log answers one question: what power do I need? log_2(8) asks "2 to what power is 8?" The answer is 3, because 2^3 = 8. Every log fact is an exponent fact read backwards.', es: 'Un logaritmo responde una pregunta: ¿qué potencia necesito? log_2(8) pregunta "¿2 elevado a qué da 8?" La respuesta es 3, porque 2^3 = 8. Cada dato de logaritmos es un dato de exponentes leído al revés.' },
+      rules: ['log_b(M) = k', 'b^k = M', 'log_2(8) = 3', 'ln(x) = log_e(x)', 'log(x) = log_10(x)'],
+      ruleWords: {
+        en: ['Log form: the log of M with base b is the exponent k.', 'Exponential form: the same fact as a power. Switching between these two forms solves most log equations.', 'Example: 2^3 = 8, so log base 2 of 8 is 3.', 'ln is the natural log: base e, about 2.718.', '"log" with no base written means base 10.'],
+        es: ['Forma logarítmica: el logaritmo de M en base b es el exponente k.', 'Forma exponencial: el mismo dato como potencia. Pasar de una forma a la otra resuelve la mayoría de las ecuaciones con logaritmos.', 'Ejemplo: 2^3 = 8, así que el logaritmo en base 2 de 8 es 3.', 'ln es el logaritmo natural: base e, más o menos 2.718.', '"log" sin base escrita significa base 10.']
+      },
+      quiz: [
+        Q('What is log_2(32)?', '¿Cuánto es log_2(32)?', '5', '2^5 = 32, so the power you need is 5.', '2^5 = 32, así que la potencia que necesitas es 5.'),
+        Q('What is log(1000)?', '¿Cuánto es log(1000)?', '3', 'No base means base 10, and 10^3 = 1000.', 'Sin base significa base 10, y 10^3 = 1000.'),
+        Q('What is log_3(1/9)?', '¿Cuánto es log_3(1/9)?', '-2', '3^(-2) = 1/9. A log can be negative; its input cannot.', '3^(-2) = 1/9. Un logaritmo puede ser negativo; lo de adentro no.'),
+        Q('What is ln(e^4)?', '¿Cuánto es ln(e^4)?', '4', 'ln and e^ undo each other, so ln(e^4) = 4.', 'ln y e^ se deshacen entre sí, así que ln(e^4) = 4.'),
+        Q('Rewrite log_5(x) = 2 without a log. What is x?', 'Reescribe log_5(x) = 2 sin logaritmo. ¿Cuánto es x?', '25', 'Exponential form: x = 5^2 = 25.', 'Forma exponencial: x = 5^2 = 25.'),
+        Q('What is log_7(1)?', '¿Cuánto es log_7(1)?', '0', 'Any base to the power 0 is 1, so the log of 1 is always 0.', 'Cualquier base elevada a 0 da 1, así que el logaritmo de 1 siempre es 0.'),
+        Q('2^k = 50. Write k as a log, then find it to 3 decimal places.', '2^k = 50. Escribe k como logaritmo y hállalo con 3 decimales.', '5.644', 'k = log_2(50) = ln 50/ln 2 ≈ 5.644.', 'k = log_2(50) = ln 50/ln 2 ≈ 5.644.', 3)
+      ]
+    },
+    logrules: {
+      name: { en: 'Log rules', es: 'Reglas de logaritmos' },
+      intro: { en: 'Three rules let you combine logs or take them apart. They come from the exponent rules. There is no rule for the log of a sum.', es: 'Tres reglas te permiten combinar logaritmos o separarlos. Vienen de las reglas de exponentes. No hay regla para el logaritmo de una suma.' },
+      rules: ['log_b(MN) = log_b(M) + log_b(N)', 'log_b(M/N) = log_b(M) - log_b(N)', 'log_b(M^p) = p log_b(M)', 'log_b(b) = 1', 'log_b(1) = 0'],
+      ruleWords: {
+        en: ['Product rule: the log of a product is a sum of logs.', 'Quotient rule: the log of a quotient is a difference of logs. The top goes first.', 'Power rule: an exponent inside comes down in front.', 'The log of its own base is 1.', 'The log of 1 is 0.'],
+        es: ['Regla del producto: el logaritmo de un producto es una suma de logaritmos.', 'Regla del cociente: el logaritmo de un cociente es una resta de logaritmos. Lo de arriba va primero.', 'Regla de la potencia: un exponente de adentro baja al frente.', 'El logaritmo de su propia base es 1.', 'El logaritmo de 1 es 0.']
+      },
+      quiz: [
+        Q('log_2(4) + log_2(8) = log_2(?). What goes in place of the ?', 'log_2(4) + log_2(8) = log_2(?). ¿Qué va en lugar del ?', '32', 'Product rule: 4 · 8 = 32.', 'Regla del producto: 4 · 8 = 32.'),
+        Q('log(500) - log(5) = ?', 'log(500) - log(5) = ?', '2', 'Quotient rule: log(500/5) = log(100) = 2.', 'Regla del cociente: log(500/5) = log(100) = 2.'),
+        Q('3 log_2(4) = log_2(?). What goes in place of the ?', '3 log_2(4) = log_2(?). ¿Qué va en lugar del ?', '64', 'Power rule: 3 log_2(4) = log_2(4^3) = log_2(64).', 'Regla de la potencia: 3 log_2(4) = log_2(4^3) = log_2(64).'),
+        Q('log_3(x) + log_3(x - 8) = log_3(?). Type what goes inside.', 'log_3(x) + log_3(x - 8) = log_3(?). Escribe lo que va adentro.', 'x(x - 8)', 'Product rule: the insides multiply, x(x - 8).', 'Regla del producto: lo de adentro se multiplica, x(x - 8).'),
+        Q('Is log(x + 3) equal to log(x) + log(3)? Type yes or no.', '¿log(x + 3) es igual a log(x) + log(3)? Escribe sí o no.', 'no', 'No. log(x) + log(3) = log(3x). There is no rule for the log of a sum (Mistake Museum: The Great Log Split).', 'No. log(x) + log(3) = log(3x). No hay regla para el logaritmo de una suma (Museo de Errores: La Gran Separación del Logaritmo).'),
+        Q('log_5(5^7) = ?', 'log_5(5^7) = ?', '7', 'Power rule, then log_5(5) = 1: 7 · 1 = 7.', 'Regla de la potencia y luego log_5(5) = 1: 7 · 1 = 7.')
+      ]
+    },
+    domain: {
+      name: { en: 'Where a log exists', es: 'Dónde existe un logaritmo' },
+      intro: { en: 'You can only take the log of a positive number. No power of a positive base is ever 0 or negative, so log(0) and log(-5) do not exist. This is why every log answer needs a condition check.', es: 'Solo se puede sacar el logaritmo de un número positivo. Ninguna potencia de una base positiva da 0 o un número negativo, así que log(0) y log(-5) no existen. Por eso cada respuesta con logaritmos necesita una comprobación de condiciones.' },
+      rules: ['log(x - 3)', 'x - 3 > 0', 'x > 3'],
+      ruleWords: {
+        en: ['To find where this log exists, look at what is inside it.', 'The inside must be positive. Not zero, not negative.', 'So x must be bigger than 3. Any answer of 3 or less is an impostor.'],
+        es: ['Para saber dónde existe este logaritmo, mira lo que tiene adentro.', 'Lo de adentro debe ser positivo. Ni cero ni negativo.', 'Así que x debe ser mayor que 3. Toda respuesta de 3 o menos es un impostor.']
+      },
+      quiz: [
+        Q('log(x - 3) exists when x is bigger than what number?', 'log(x - 3) existe cuando x es mayor que ¿qué número?', '3', 'x - 3 > 0 means x > 3.', 'x - 3 > 0 significa x > 3.'),
+        Q('ln(x + 5) exists when x is bigger than what number?', 'ln(x + 5) existe cuando x es mayor que ¿qué número?', '-5', 'x + 5 > 0 means x > -5. Negative x can be fine; a negative inside is not.', 'x + 5 > 0 significa x > -5. Una x negativa puede estar bien; lo de adentro negativo no.'),
+        Q('Is x = -1 allowed in log_3(x) + log_3(x - 8)? Type yes or no.', '¿Se permite x = -1 en log_3(x) + log_3(x - 8)? Escribe sí o no.', 'no', 'log_3(-1) does not exist, so x = -1 is thrown out.', 'log_3(-1) no existe, así que x = -1 se descarta.'),
+        Q('Is x = -2 allowed in log(x + 10)? Type yes or no.', '¿Se permite x = -2 en log(x + 10)? Escribe sí o no.', 'yes', 'x + 10 = 8, which is positive. What matters is the inside, not the sign of x.', 'x + 10 = 8, que es positivo. Lo que importa es lo de adentro, no el signo de x.'),
+        Q('log(2x - 6) exists when x is bigger than what number?', 'log(2x - 6) existe cuando x es mayor que ¿qué número?', '3', '2x - 6 > 0 means 2x > 6, so x > 3.', '2x - 6 > 0 significa 2x > 6, así que x > 3.'),
+        Q('Can log_2(x) equal -3? If yes, type x. If no, type no.', '¿Puede log_2(x) ser -3? Si sí, escribe x. Si no, escribe no.', '1/8', 'Yes: x = 2^(-3) = 1/8. The log can be negative; only the inside must be positive.', 'Sí: x = 2^(-3) = 1/8. El logaritmo puede ser negativo; solo lo de adentro debe ser positivo.')
+      ]
+    },
+    calculator: {
+      name: { en: 'Logs on your calculator', es: 'Logaritmos en tu calculadora' },
+      intro: { en: 'A scientific calculator has two log keys: LOG (base 10) and LN (base e). For any other base, divide. Type the whole expression with parentheses, and round only at the end.', es: 'Una calculadora científica tiene dos teclas de logaritmo: LOG (base 10) y LN (base e). Para cualquier otra base, divide. Escribe toda la expresión con paréntesis y redondea solo al final.' },
+      rules: ['log_b(M) = ln(M)/ln(b)', 'log_3(20) = ln(20)/ln(3)', 'ln(20)/ln(3) ≠ ln(20/3)'],
+      ruleWords: {
+        en: ['Change of base: any log is ln of the inside divided by ln of the base. (LOG over LOG works too.)', 'Example: ln 20 ÷ ln 3 ≈ 2.727.', 'Careful: dividing two lns is not the ln of a division. Press LN 20, close the parenthesis, then divide.'],
+        es: ['Cambio de base: cualquier logaritmo es ln de lo de adentro entre ln de la base. (LOG entre LOG también sirve.)', 'Ejemplo: ln 20 ÷ ln 3 ≈ 2.727.', 'Cuidado: dividir dos ln no es el ln de una división. Presiona LN 20, cierra el paréntesis y luego divide.']
+      },
+      quiz: [
+        Q('Find log_3(20) to 3 decimal places.', 'Halla log_3(20) con 3 decimales.', '2.727', 'ln 20 ÷ ln 3 = 2.9957... ÷ 1.0986... ≈ 2.727.', 'ln 20 ÷ ln 3 = 2.9957... ÷ 1.0986... ≈ 2.727.', 3),
+        Q('Find log_2(10) to 3 decimal places.', 'Halla log_2(10) con 3 decimales.', '3.322', 'ln 10 ÷ ln 2 ≈ 3.322. Check: 2^3.322 is about 10.', 'ln 10 ÷ ln 2 ≈ 3.322. Comprobación: 2^3.322 es más o menos 10.', 3),
+        Q('Find ln(20/3) to 3 decimal places. Is it the same as ln 20/ln 3?', 'Halla ln(20/3) con 3 decimales. ¿Es igual que ln 20/ln 3?', '1.897', 'ln(20/3) ≈ 1.897, but ln 20/ln 3 ≈ 2.727. They are different numbers.', 'ln(20/3) ≈ 1.897, pero ln 20/ln 3 ≈ 2.727. Son números diferentes.', 3),
+        Q('Find e^1.5 to 3 decimal places. (Often SHIFT then LN.)', 'Halla e^1.5 con 3 decimales. (Muchas veces SHIFT y luego LN.)', '4.482', 'e^1.5 ≈ 4.482. The e^x key is usually above LN, because it undoes ln.', 'e^1.5 ≈ 4.482. La tecla e^x suele estar encima de LN, porque deshace ln.', 3),
+        Q('Find 10^0.5 to 3 decimal places.', 'Halla 10^0.5 con 3 decimales.', '3.162', '10^0.5 is the square root of 10, about 3.162. The 10^x key is usually above LOG.', '10^0.5 es la raíz cuadrada de 10, más o menos 3.162. La tecla 10^x suele estar encima de LOG.', 3)
+      ]
+    },
     exponents: {
       name: { en: 'Exponent rules', es: 'Reglas de exponentes' },
       intro: { en: 'Logs and exponents undo each other, so exponent rules come up everywhere in this unit.', es: 'Los logaritmos y los exponentes se deshacen entre sí, así que las reglas de exponentes aparecen en toda esta unidad.' },
@@ -89,7 +160,14 @@
         en: ['Same base, multiply: add the exponents.', 'Same base, divide: subtract the exponents.', 'Power of a power: multiply the exponents.', 'Anything (except 0) to the 0 power is 1.', 'A negative exponent means "one over".'],
         es: ['Misma base, multiplicar: suma los exponentes.', 'Misma base, dividir: resta los exponentes.', 'Potencia de una potencia: multiplica los exponentes.', 'Cualquier número (excepto 0) a la 0 es 1.', 'Un exponente negativo significa "uno sobre".']
       },
-      quiz: { q: { en: '(2^3)^x = 2^(?·x). What goes in place of the ?', es: '(2^3)^x = 2^(?·x). ¿Qué va en lugar del ?' }, answer: '3' }
+      quiz: [
+        Q('(2^3)^x = 2^(?·x). What goes in place of the ?', '(2^3)^x = 2^(?·x). ¿Qué va en lugar del ?', '3', 'Power of a power: multiply the exponents, 3 · x.', 'Potencia de una potencia: multiplica los exponentes, 3 · x.'),
+        Q('Write 8 as a power of 2. What is the exponent?', 'Escribe 8 como potencia de 2. ¿Cuál es el exponente?', '3', '2 · 2 · 2 = 8, so 8 = 2^3.', '2 · 2 · 2 = 8, así que 8 = 2^3.'),
+        Q('Write 81 as a power of 3. What is the exponent?', 'Escribe 81 como potencia de 3. ¿Cuál es el exponente?', '4', '3 · 3 · 3 · 3 = 81, so 81 = 3^4.', '3 · 3 · 3 · 3 = 81, así que 81 = 3^4.'),
+        Q('2^5 · 2^3 = 2^?', '2^5 · 2^3 = 2^?', '8', 'Same base, multiply: add the exponents, 5 + 3.', 'Misma base, multiplicar: suma los exponentes, 5 + 3.'),
+        Q('What is 5^(-2) as a number?', '¿Cuánto es 5^(-2) como número?', '1/25', 'A negative exponent means one over: 1/5^2 = 1/25.', 'Un exponente negativo significa uno sobre: 1/5^2 = 1/25.'),
+        Q('4^x = 2^(?·x). What goes in place of the ?', '4^x = 2^(?·x). ¿Qué va en lugar del ?', '2', '4 = 2^2, so 4^x = (2^2)^x = 2^(2x).', '4 = 2^2, así que 4^x = (2^2)^x = 2^(2x).')
+      ]
     },
     quadratic: {
       name: { en: 'Solving quadratics', es: 'Resolver cuadráticas' },
@@ -99,7 +177,13 @@
         en: ['Get 0 on one side first.', 'Factor: find two numbers that multiply to c and add to b. Then set each factor to 0.', 'If it will not factor, use the quadratic formula.'],
         es: ['Primero deja 0 en un lado.', 'Factoriza: busca dos números que multiplicados den c y sumados den b. Luego iguala cada factor a 0.', 'Si no se factoriza, usa la fórmula cuadrática.']
       },
-      quiz: { q: { en: 'x^2 - 8x - 9 = 0 has one solution x = 9. What is the other?', es: 'x^2 - 8x - 9 = 0 tiene una solución x = 9. ¿Cuál es la otra?' }, answer: '-1' }
+      quiz: [
+        Q('x^2 - 8x - 9 = 0 has one solution x = 9. What is the other?', 'x^2 - 8x - 9 = 0 tiene una solución x = 9. ¿Cuál es la otra?', '-1', '(x - 9)(x + 1) = 0, so x = -1. Check: 9 · (-1) = -9 and 9 + (-1) = 8.', '(x - 9)(x + 1) = 0, así que x = -1. Comprobación: 9 · (-1) = -9 y 9 + (-1) = 8.'),
+        Q('Two numbers multiply to 12 and add to 7. What is the larger one?', 'Dos números multiplicados dan 12 y sumados dan 7. ¿Cuál es el mayor?', '4', '3 · 4 = 12 and 3 + 4 = 7.', '3 · 4 = 12 y 3 + 4 = 7.'),
+        Q('Solve x^2 = 49. Type the positive answer.', 'Resuelve x^2 = 49. Escribe la respuesta positiva.', '7', 'x = 7 or x = -7. Do not forget the negative one.', 'x = 7 o x = -7. No olvides la negativa.'),
+        Q('x^2 - 5x + 6 = 0 factors as (x - 2)(x - ?). What goes in place of the ?', 'x^2 - 5x + 6 = 0 se factoriza como (x - 2)(x - ?). ¿Qué va en lugar del ?', '3', '2 · 3 = 6 and 2 + 3 = 5.', '2 · 3 = 6 y 2 + 3 = 5.'),
+        Q('For x^2 + x - 100 = 0, find b^2 - 4ac.', 'Para x^2 + x - 100 = 0, halla b^2 - 4ac.', '401', 'a = 1, b = 1, c = -100: 1 - 4(1)(-100) = 401. It is not a perfect square, so use the formula.', 'a = 1, b = 1, c = -100: 1 - 4(1)(-100) = 401. No es un cuadrado perfecto, así que usa la fórmula.')
+      ]
     },
     substitution: {
       name: { en: 'Substitution (let u = ...)', es: 'Sustitución (sea u = ...)' },
@@ -109,12 +193,63 @@
         en: ['Spot the repeated chunk. Here, e^(2x) is just (e^x) squared.', 'Give the chunk a nickname, u.', 'Now it is a regular quadratic. Solve for u, then switch back: e^x = u.'],
         es: ['Encuentra el pedazo repetido. Aquí, e^(2x) es (e^x) al cuadrado.', 'Ponle un apodo al pedazo: u.', 'Ahora es una cuadrática normal. Resuelve para u y luego regresa: e^x = u.']
       },
-      quiz: { q: { en: 'If u = e^x, what is e^(2x) in terms of u?', es: 'Si u = e^x, ¿qué es e^(2x) en términos de u?' }, answer: 'u^2' }
+      quiz: [
+        Q('If u = e^x, what is e^(2x) in terms of u?', 'Si u = e^x, ¿qué es e^(2x) en términos de u?', 'u^2', 'e^(2x) = (e^x)^2 = u^2.', 'e^(2x) = (e^x)^2 = u^2.'),
+        Q('If u = 2^x, what is 4^x in terms of u?', 'Si u = 2^x, ¿qué es 4^x en términos de u?', 'u^2', '4^x = (2^2)^x = (2^x)^2 = u^2.', '4^x = (2^2)^x = (2^x)^2 = u^2.'),
+        Q('u = e^x and u = 5. What is x? Give the exact answer.', 'u = e^x y u = 5. ¿Cuánto es x? Da la respuesta exacta.', 'ln(5)', 'e^x = 5, so x = ln 5.', 'e^x = 5, así que x = ln 5.'),
+        Q('u = e^x and u = -3. Is there a solution? Type yes or no.', 'u = e^x y u = -3. ¿Hay solución? Escribe sí o no.', 'no', 'e^x is always positive, so e^x = -3 has no solution (Mistake Museum: The Impostor Answer).', 'e^x siempre es positivo, así que e^x = -3 no tiene solución (Museo de Errores: La Respuesta Impostora).'),
+        Q('Solve u^2 - 5u - 24 = 0. Type the positive u.', 'Resuelve u^2 - 5u - 24 = 0. Escribe la u positiva.', '8', '(u - 8)(u + 3) = 0, so u = 8 or u = -3.', '(u - 8)(u + 3) = 0, así que u = 8 o u = -3.')
+      ]
     }
   };
 
+  // Is the student's quick-check answer right? Accepts "x = 5", "5", "5.0", "u^2", "sí", "si".
+  function checkQuiz(q, text) {
+    var t = String(text || '').trim().toLowerCase().replace(/^[a-z]\s*=\s*/, '').replace(/\s*\.$/, '');
+    if (!t) return null;
+    if (/^(yes|no)$/.test(q.answer)) {
+      if (/^(yes|y|s[ií]|si)$/.test(t)) return q.answer === 'yes';
+      if (/^(no|n)$/.test(t)) return q.answer === 'no';
+      return false;
+    }
+    var E = root.ODM.engine;
+    try {
+      var a = E.parseExpression(q.answer.replace(/·/g, '*')), b = E.parseExpression(t.replace(/·/g, '*').replace(/²/g, '^2'));
+      var pts = [1.37, 2.11, 3.7];
+      return pts.every(function (p) {
+        var env = { x: p, u: p * 1.1, w: p * 1.1 }, A = E.evaluate(a, env), B = E.evaluate(b, env);
+        if (!isFinite(A) || !isFinite(B)) return false;
+        return q.places != null ? Math.abs(A - B) <= 0.5 * Math.pow(10, -q.places) + 1e-12 : Math.abs(A - B) <= 1e-9 * Math.max(1, Math.abs(A));
+      });
+    } catch (e) { return false; }
+  }
+
   var UI = {
     en: {
+      keysShow: 'Show math keys', keysHide: 'Hide math keys',
+      levelTitle: 'Level', level_easy: 'Easy', level_medium: 'Medium', level_exam: 'Exam',
+      levelHelp_easy: 'One step at a time, small numbers.', levelHelp_medium: 'Like your homework.', levelHelp_exam: 'Harder forms, like the exam review.',
+      levelNote: 'The level changes the six equation types. The local stories stay the same.',
+      pathTitle: 'Your practice path', reviewNext: 'Review next',
+      why_shown: 'Last time you opened the full solution for this type. Try one more on your own.',
+      why_hint: 'Last time you used a hint for this type. One more will make it stick.',
+      why_new: 'You have not tried this type yet.',
+      why_more: 'This type is not solid yet: three in a row on your own makes it solid.',
+      why_mixed: 'Every type is solid. Mix them up, the way a test does.',
+      mixedBtn: 'Mixed review: 6 problems', mixedHelp: 'Four equation types and two stories, with the names hidden, like a test.', mixedAgain: 'Another mixed review',
+      unitNow: 'Covers now: Unit 7, exponential and logarithmic equations (OpenStax 4.1, 4.6, 4.7).', unitMore: 'Other MATH&141 units are not here yet.',
+      newToLogs: 'New to logs? Start with "What is a log?"',
+      keepGoingSet: 'Keep going with my mixed review',
+      onOwn: 'on your own', withHint: 'with a hint', withSolution: 'with the solution', solid: 'Solid',
+      setTitle: 'Mixed review', problemWord: 'problem', setHidden: 'The type is hidden. Deciding which method to use is part of the practice.',
+      thisWas: 'This was:', setNext: 'Next problem', setDone: 'See how the set went', setSummary: 'How your mixed review went',
+      outcome_own: 'On your own', outcome_hint: 'With a hint', outcome_shown: 'Used the full solution', outcome_open: 'Not finished',
+      editLine: 'Edit line', deleteLine: 'Delete line', lineDeleted: 'Deleted line', saveLine: 'Save', cancel: 'Cancel', undoLine: 'Undo last line',
+      refresherLink: 'Need a refresher?',
+      exhibitWord: 'Exhibit', museumCount: 'Four exhibits for this unit. More open with each new unit.',
+      anotherQuestion: 'Another question', answerWas: 'The answer is',
+      badKeyTitle: 'This answer key link is not complete', badSheetTitle: 'This worksheet link is not complete',
+      badLink: 'Part of the link is missing or was changed, so the problems cannot be rebuilt. Scan the QR code again, or ask for a new worksheet.',
       graphTitle: 'See it on a graph', pictureTitle: 'See the picture', graphDone: 'What it looks like',
       roundRule: 'Give the exact answer, or round to 3 decimal places.',
       needWhy: 'You have the right answer. Now show how you got there: add one line of work and check it.', skipWhy: 'Skip to the solution card', rightAnswer: 'Right answer.',
@@ -132,14 +267,13 @@
       reportCopy: 'Copy the report', reportCopied: 'Copied. Now paste it in a message to your instructor.', reportManual: 'Select the text above and copy it.',
       reportWhat: 'What looked wrong?', reportProblem: 'Problem', reportLines: 'My lines', reportNone: 'No problem open', reportLang: 'Language',
       reportGithub: 'Have a GitHub account? Post it publicly on GitHub',
-      tagline: 'Free precalculus help that teaches you how, not just the answer.',
-      promises: ['Free forever', 'Unlimited problems', 'No sign-up', 'Works offline'],
-      course: 'MATH&141 Precalculus I · Exponential and logarithmic equations (OpenStax 4.1, 4.6, 4.7)',
+      tagline: 'Free help with exponential and log equations that teaches you how, not just the answer.',
+      promises: ['Free forever', 'Practice as much as you want', 'No sign-up', 'Works offline'],
       ownTitle: 'Type your own problem',
-      ownHelp: 'From your homework or notes. Use the keys below for powers and logs.',
+      ownHelp: 'An exponential or log equation from your homework or notes. Type ^ for a power, like 3^(2x - 1) = 27.',
       ownGo: 'Help me with this',
-      practiceTitle: 'Or practice by type',
-      practiceHelp: 'Fresh problems every time, in the style of your exam reviews.',
+      practiceTitle: 'Practice',
+      practiceHelp: 'A new problem every time, in the style of your exam reviews. Pick a level, then a type.',
       storiesTitle: 'Local stories',
       solved: 'solved',
       navPractice: 'Practice', navMuseum: 'Mistake Museum', navRefresh: 'Refreshers', navSettings: 'Settings',
@@ -175,7 +309,7 @@
       offlineReady: 'Ready to work offline.', installHint: 'Tip: use your browser menu to "Add to Home Screen" and it opens like an app.',
       worksheetTitle: 'Practice worksheet', worksheetKey: 'Answer key', worksheetScan: 'Scan for the answer key',
       worksheetName: 'Name', printNow: 'Print',
-      notSupported: "This doesn't match one of the six types yet, but Check my work still works: it found the solutions by testing numbers.",
+      notSupported: "This site has no worked steps for this kind of equation yet, but Check my work still works: it found the solutions by testing numbers.",
       noSolution: 'I could not find a real solution. There may be none. Check my work can still read your lines.',
       parseError: "I couldn't read that. Check the parentheses, or use the keys below.",
       notEquation: 'Type an equation with x and an = sign, like log_2(x) = 5.',
@@ -183,6 +317,30 @@
       spanishNote: 'Spanish translation not yet reviewed.'
     },
     es: {
+      keysShow: 'Mostrar teclas de matemáticas', keysHide: 'Ocultar teclas de matemáticas',
+      levelTitle: 'Nivel', level_easy: 'Fácil', level_medium: 'Medio', level_exam: 'Examen',
+      levelHelp_easy: 'Un paso a la vez, números pequeños.', levelHelp_medium: 'Como tu tarea.', levelHelp_exam: 'Formas más difíciles, como el repaso del examen.',
+      levelNote: 'El nivel cambia los seis tipos de ecuaciones. Las historias locales no cambian.',
+      pathTitle: 'Tu camino de práctica', reviewNext: 'Repasa ahora',
+      why_shown: 'La última vez abriste la solución completa de este tipo. Intenta uno más por tu cuenta.',
+      why_hint: 'La última vez usaste una pista en este tipo. Uno más te ayudará a fijarlo.',
+      why_new: 'Todavía no has probado este tipo.',
+      why_more: 'Este tipo todavía no está firme: tres seguidos por tu cuenta lo dejan firme.',
+      why_mixed: 'Todos los tipos están firmes. Mézclalos, como en un examen.',
+      mixedBtn: 'Repaso mixto: 6 problemas', mixedHelp: 'Cuatro tipos de ecuaciones y dos historias, con los nombres ocultos, como en un examen.', mixedAgain: 'Otro repaso mixto',
+      unitNow: 'Cubre ahora: Unidad 7, ecuaciones exponenciales y logarítmicas (OpenStax 4.1, 4.6, 4.7).', unitMore: 'Las otras unidades de MATH&141 todavía no están aquí.',
+      newToLogs: '¿Nuevo con los logaritmos? Empieza con "¿Qué es un logaritmo?"',
+      keepGoingSet: 'Seguir con mi repaso mixto',
+      onOwn: 'por tu cuenta', withHint: 'con una pista', withSolution: 'con la solución', solid: 'Firme',
+      setTitle: 'Repaso mixto', problemWord: 'problema', setHidden: 'El tipo está oculto. Decidir qué método usar es parte de la práctica.',
+      thisWas: 'Este era:', setNext: 'Siguiente problema', setDone: 'Ver cómo te fue', setSummary: 'Cómo te fue en el repaso mixto',
+      outcome_own: 'Por tu cuenta', outcome_hint: 'Con una pista', outcome_shown: 'Usaste la solución completa', outcome_open: 'Sin terminar',
+      editLine: 'Editar la línea', deleteLine: 'Borrar la línea', lineDeleted: 'Se borró la línea', saveLine: 'Guardar', cancel: 'Cancelar', undoLine: 'Deshacer la última línea',
+      refresherLink: '¿Necesitas un repaso?',
+      exhibitWord: 'Exhibición', museumCount: 'Cuatro exhibiciones para esta unidad. Se abren más con cada unidad nueva.',
+      anotherQuestion: 'Otra pregunta', answerWas: 'La respuesta es',
+      badKeyTitle: 'Este enlace de respuestas no está completo', badSheetTitle: 'Este enlace de la hoja no está completo',
+      badLink: 'Falta parte del enlace o se cambió, así que no se pueden volver a crear los problemas. Escanea el código QR otra vez o pide una hoja nueva.',
       graphTitle: 'Míralo en una gráfica', pictureTitle: 'Mira el dibujo', graphDone: 'Cómo se ve',
       roundRule: 'Da la respuesta exacta o redondea a 3 decimales.',
       needWhy: 'Tienes la respuesta correcta. Ahora muestra cómo llegaste: agrega una línea de trabajo y compruébala.', skipWhy: 'Ir directo a la tarjeta de solución', rightAnswer: 'Respuesta correcta.',
@@ -200,14 +358,13 @@
       reportCopy: 'Copiar el reporte', reportCopied: 'Copiado. Ahora pégalo en un mensaje para tu profesor o profesora.', reportManual: 'Selecciona el texto de arriba y cópialo.',
       reportWhat: '¿Qué se veía mal?', reportProblem: 'Problema', reportLines: 'Mis líneas', reportNone: 'Ningún problema abierto', reportLang: 'Idioma',
       reportGithub: '¿Tienes cuenta de GitHub? Publícalo en GitHub (es público)',
-      tagline: 'Ayuda gratis de precálculo que te enseña cómo, no solo la respuesta.',
-      promises: ['Gratis para siempre', 'Problemas ilimitados', 'Sin registrarte', 'Funciona sin internet'],
-      course: 'MATH&141 Precálculo I · Ecuaciones exponenciales y logarítmicas (OpenStax 4.1, 4.6, 4.7)',
+      tagline: 'Ayuda gratis con ecuaciones exponenciales y logarítmicas que te enseña cómo, no solo la respuesta.',
+      promises: ['Gratis para siempre', 'Practica todo lo que quieras', 'Sin registrarte', 'Funciona sin internet'],
       ownTitle: 'Escribe tu propio problema',
-      ownHelp: 'De tu tarea o tus notas. Usa las teclas de abajo para potencias y logaritmos.',
+      ownHelp: 'Una ecuación exponencial o logarítmica de tu tarea o tus notas. Escribe ^ para una potencia, como 3^(2x - 1) = 27.',
       ownGo: 'Ayúdame con esto',
-      practiceTitle: 'O practica por tipo',
-      practiceHelp: 'Problemas nuevos cada vez, al estilo de tus repasos de examen.',
+      practiceTitle: 'Práctica',
+      practiceHelp: 'Un problema nuevo cada vez, al estilo de tus repasos de examen. Elige un nivel y luego un tipo.',
       storiesTitle: 'Historias locales',
       solved: 'resueltos',
       navPractice: 'Práctica', navMuseum: 'Museo de Errores', navRefresh: 'Repasos', navSettings: 'Ajustes',
@@ -243,7 +400,7 @@
       offlineReady: 'Listo para funcionar sin internet.', installHint: 'Consejo: en el menú del navegador elige "Agregar a la pantalla de inicio" y se abre como una app.',
       worksheetTitle: 'Hoja de práctica', worksheetKey: 'Respuestas', worksheetScan: 'Escanea para ver las respuestas',
       worksheetName: 'Nombre', printNow: 'Imprimir',
-      notSupported: 'Esto todavía no coincide con uno de los seis tipos, pero Comprobar mi trabajo sigue funcionando: encontró las soluciones probando números.',
+      notSupported: 'Este sitio todavía no tiene pasos resueltos para este tipo de ecuación, pero Comprobar mi trabajo sigue funcionando: encontró las soluciones probando números.',
       noSolution: 'No pude encontrar una solución real. Puede que no exista. Todavía puedes escribir tus líneas.',
       parseError: 'No pude leer eso. Revisa los paréntesis o usa las teclas de abajo.',
       notEquation: 'Escribe una ecuación con x y un signo =, como log_2(x) = 5.',
@@ -252,7 +409,7 @@
     }
   };
 
-  var api = { EXHIBITS: EXHIBITS, MORE_EXHIBITS: MORE_EXHIBITS, REFRESHERS: REFRESHERS, UI: UI };
+  var api = { EXHIBITS: EXHIBITS, MORE_EXHIBITS: MORE_EXHIBITS, REFRESHERS: REFRESHERS, UI: UI, checkQuiz: checkQuiz };
   root.ODM = root.ODM || {};
   root.ODM.content = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

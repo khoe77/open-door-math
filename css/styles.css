@@ -229,3 +229,58 @@ h1 .es2::before, h2 .es2::before, h3 .es2::before, p > .es2::before, .t-name .es
 @media (prefers-reduced-motion: reduce) { .steps li.now { animation: none; } }
 @media print { .g-slide, .g-read { display: none; } }
 .g-tick.halo { paint-order: stroke; stroke: var(--card); stroke-width: 3.5px; }
+
+/* ---------- Round 3 ---------- */
+/* stacked fractions, as in the textbook */
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 0.12em; line-height: 1.2; font-size: 0.94em; }
+.frac > .fn { border-bottom: 1.5px solid currentColor; padding: 0 0.22em 0.06em; }
+.frac > .fd { padding: 0.06em 0.22em 0; }
+.prompt .frac { font-size: 0.9em; }
+/* home: on a phone, practice comes before "type your own" */
+.home { display: flex; flex-direction: column; }
+@media (max-width: 640px) {
+  .home .practice { order: 2; }
+  .home .own { order: 3; }
+  .hero h1 { font-size: 1.2rem; }
+  .hero { padding: 12px 14px; }
+  .path { padding: 10px 12px; }
+  .hero .promises li { font-size: 0.75rem; padding: 2px 8px; }
+}
+.hero .unit { margin: 6px 0 0; font-size: 0.92rem; }
+.levels { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px 10px; margin: 6px 0 4px; display: flex; flex-wrap: wrap; gap: 8px; background: var(--card); }
+.levels legend { font-weight: 600; padding: 0 4px; }
+.levels .lv { flex: 1 1 0; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; min-height: 44px; font-weight: 600; }
+.levels .lv-help { flex-basis: 100%; margin: 0; }
+.levels .lv:has(input:checked) { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.levels .lv input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
+.path h2 { margin-top: 0; }
+.path p { margin: 6px 0; }
+.type.solid { border-color: var(--good); }
+.level-tag { display: inline-block; margin: 4px 0 0; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--edge); font-weight: 600; }
+.this-was { margin: 4px 0 8px; }
+.set-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.set-list li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.set-list .mark { flex: none; width: 24px; text-align: center; font-weight: 800; }
+.set-list .set-own { border-color: var(--good); background: var(--good-soft); }
+.set-list .set-hint, .set-list .set-shown { border-color: var(--warn); background: var(--warn-soft); }
+/* math keys fold away; numbers have their own pad */
+.keys-toggle { margin-top: 10px; }
+.keys[hidden] { display: none; }
+.keys { display: flex; flex-direction: column; gap: 6px; }
+.pad { display: grid; gap: 6px; }
+.pad.nums { grid-template-columns: repeat(6, 1fr); }
+.pad.ops { grid-template-columns: repeat(7, 1fr); }
+@media (max-width: 480px) { .pad.ops { grid-template-columns: repeat(5, 1fr); } }
+/* edit and delete a line */
+.lines li .content { flex: 1 1 auto; }
+.line-tools { flex: none; display: inline-flex; gap: 4px; margin-left: auto; }
+.tool { min-width: 36px; min-height: 36px; border: 1px solid var(--edge); border-radius: 8px; background: var(--card); color: var(--ink); cursor: pointer; font-size: 0.95rem; }
+.tool:hover { border-color: var(--brand); }
+.lines li.editing { flex-wrap: wrap; }
+.edit-form { flex: 1 1 auto; margin: 0; }
+.toc ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.85rem; }
+@media print { .line-tools, .keys-toggle { display: none; } }
+/* long lines scroll inside their step instead of widening the page */
+.steps, .lines { grid-template-columns: minmax(0, 1fr); }
+.steps li, .lines li { min-width: 0; }

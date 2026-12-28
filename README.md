@@ -1,6 +1,6 @@
 # Open Door Math
 
-Free, unlimited precalculus help for MATH&141 (Precalculus I) students. It teaches the method instead of handing out answers.
+Free precalculus help for MATH&141 (Precalculus I) students, with no limit on use. It covers Unit 7 now: exponential and logarithmic equations. It teaches the method instead of handing out answers.
 
 - **Free and unlimited forever.** All math runs in the student's browser. No paid AI, no server, no question limits.
 - **Understanding before answers.** A four-rung hint ladder; the full solution opens only after the student tries a line.
@@ -11,8 +11,10 @@ Free, unlimited precalculus help for MATH&141 (Precalculus I) students. It teach
 ## Prototype scope
 
 Exponential and logarithmic equations (OpenStax Precalculus 2e, sections 4.1, 4.6 and 4.7):
-six equation types from the Exam 3 review, four local story problems, the Mistake Museum
-(exhibits 12 to 15), three two-minute refreshers, printable worksheets with a QR answer key.
+six equation types from the Exam 3 review at three levels (Easy, Medium, Exam), worked steps for
+most exponential and log equations a student types in, four local story problems, mixed review with
+"what to review next", the Mistake Museum (four exhibits), seven two-minute refreshers with quick checks
+(including "What is a log?"), and printable worksheets with a QR answer key.
 
 ## Files
 
@@ -22,11 +24,14 @@ six equation types from the Exam 3 review, four local story problems, the Mistak
 | `js/engine.js` | Reads typed math, evaluates it, prints it, reads it aloud |
 | `js/problems.js` | Problem generators with steps, hints and checks (EN/ES) |
 | `js/checker.js` | Check my work: judges each line, names mistakes |
+| `js/typed.js` | Worked steps for equations a student types in; every step is checked before it is shown |
+| `js/path.js` | The practice path: progress per type, what to review next, mixed review sets |
 | `js/content.js` | Mistake Museum, refreshers, screen text (EN/ES) |
 | `js/graphs.js` | Graphs and pictures, drawn as SVG |
 | `js/app.js` | Screens and interaction |
 | `sw.js`, `manifest.json` | Offline support and install as an app |
-| `test/run.js` | `node test/run.js` checks 400 generated problems and every example from the review |
+| `test/run.js` | `node test/run.js` checks generated problems at every level, typed problems, refreshers and every example from the review |
+| `test/ui.js` | `node test/ui.js` (needs Playwright) checks the screens on a phone, in English, Español and Both |
 
 See `CHANGELOG.md` for what changed and why.
 

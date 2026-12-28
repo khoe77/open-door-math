@@ -1,14 +1,15 @@
 /* Open Door Math: the screens. */
 (function () {
   'use strict';
-  var E = ODM.engine, P = ODM.problems, C = ODM.checker, K = ODM.content, G = ODM.graphs;
+  var E = ODM.engine, P = ODM.problems, C = ODM.checker, K = ODM.content, G = ODM.graphs, PATH = ODM.path;
   var main = document.getElementById('main');
 
   // ---------- saved settings and progress (this browser only) ----------
   function load(key, dflt) { try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? dflt : v; } catch (e) { return dflt; } }
   function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* private mode: fine */ } }
-  var settings = Object.assign({ lang: 'en', size: 'normal', font: 'default', theme: 'auto', words: false }, load('odm-settings', {}));
-  var progress = load('odm-progress', {});
+  var settings = Object.assign({ lang: 'en', size: 'normal', font: 'default', theme: 'auto', words: false, level: 'medium', keys: null }, load('odm-settings', {}));
+  if (P.LEVELS.indexOf(settings.level) < 0) settings.level = 'medium';
+  var progress = PATH.migrate(load('odm-progress', {}));
 
   function applySettings() {
     var r = document.documentElement;
@@ -88,14 +89,14 @@
 
   // ---------- state of the current problem ----------
   var S = null; // { p, lines: [{text, res}], rungs: [bool x4], attempted, progressIdx, finished, shown, wrongCount, lastRes, esSteps: {} }
-  function startProblem(p) {
-    S = { p: p, lines: [], rungs: [false, false, false, false],  finished: false, shown: false, wrongCount: 0, lastRes: null, draft: '' };
+  function startProblem(p, set) {
+    S = { p: p, lines: [], rungs: [false, false, false, false], finished: false, shown: false, wrongCount: 0, lastRes: null, draft: '', set: set || null };
     keep();
     if (location.hash === '#study') render(); else location.hash = '#study';
   }
 
   // Keep the open problem on this device, so a refresh does not lose the work.
-  var FORMAT = 2;
+  var FORMAT = 3;
   function keep(draft) { if (S) { if (draft != null) S.draft = draft; save('odm-current', { v: FORMAT, s: S }); } }
   (function () {
     var c = load('odm-current', null);
@@ -122,45 +123,95 @@
     'e^x': { en: 'e to the x', es: 'e a la x' }, '=': { en: 'equals', es: 'igual' }, 'log': { en: 'log', es: 'logaritmo' }, 'log_b': { en: 'log with a base', es: 'logaritmo con base' },
     'ln': { en: 'natural log', es: 'logaritmo natural' }, '√': { en: 'square root', es: 'raíz cuadrada' }, '/': { en: 'divided by', es: 'entre' }, '−': { en: 'minus', es: 'menos' }, '+': { en: 'plus', es: 'más' }
   };
+  // The math keys open only when asked, so the page stays short on a phone.
+  function keysOpen() { return settings.keys == null ? !(window.matchMedia && window.matchMedia('(max-width: 640px)').matches) : !!settings.keys; }
   function keyboard(target) {
     var keys = [['x', 'x'], ['^', 'x^'], ['^( )', '^()'], ['( )', '()'], ['e', 'e'], ['e^x', 'e^x'], ['=', ' = '],
       ['log', 'log('], ['log_b', 'log_('], ['ln', 'ln('], ['√', 'sqrt('], ['/', '/'], ['−', '-'], ['+', '+']];
-    var h = '<div class="keys" role="group" aria-label="' + attr(ui().keysLabel) + '" data-for="' + target + '">';
+    var open = keysOpen(), id = 'keys-' + target;
+    var h = '<button type="button" class="btn small keys-toggle" data-act="keys" aria-expanded="' + open + '" aria-controls="' + id + '">⌨ ' + esc(open ? ui().keysHide : ui().keysShow) + '</button>' +
+      '<div class="keys" id="' + id + '" role="group" aria-label="' + attr(ui().keysLabel) + '" data-for="' + target + '"' + (open ? '' : ' hidden') + '>';
+    h += '<div class="pad nums">';
+    ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '*'].forEach(function (d) { h += '<button type="button" class="key num" data-ins="' + d + '"' + (d === '*' ? ' aria-label="' + attr(L({ en: 'times', es: 'por' })) + '">×' : (d === '.' ? ' aria-label="' + attr(L({ en: 'decimal point', es: 'punto decimal' })) + '">.' : '>' + d)) + '</button>'; });
+    h += '</div><div class="pad ops">';
     var labels = { '^': 'x<sup>n</sup>', '^( )': 'x<sup>( )</sup>', 'e^x': 'e<sup>x</sup>', 'log_b': 'log<sub>b</sub>' };
     keys.forEach(function (k) { h += '<button type="button" class="key" data-ins="' + esc(k[1]) + '" aria-label="' + attr(L(NAMES[k[0]] || k[0])) + '">' + (labels[k[0]] || esc(k[0])) + '</button>'; });
 var u = ui();
     h += '<button type="button" class="key wide" data-ins=" ' + (settings.lang === 'es' ? 'o' : 'or') + ' ">' + esc(u.orWord) + '</button><button type="button" class="key wide" data-act="back" aria-label="' + attr(u.backspace) + '">⌫</button><button type="button" class="key wide" data-act="clear">' + esc(u.clear) + '</button>';
-    return h + '</div>';
+    return h + '</div></div>';
   }
 
+  function typeName(id) { var t = P.TYPES.filter(function (x) { return x.id === id; })[0]; return t ? L(t) : ''; }
+  // How a student is doing with one type, in words: "2 on your own · 1 with the solution"
+  function statusText(e) {
+    var st = PATH.status(e);
+    if (st === 'new') return '';
+    var one = function (lang) {
+      var u = K.UI[lang], parts = [];
+      if (e.own) parts.push(e.own + ' ' + u.onOwn);
+      if (e.hint) parts.push(e.hint + ' ' + u.withHint);
+      if (e.shown) parts.push(e.shown + ' ' + u.withSolution);
+      return (st === 'solid' ? '✓ ' + u.solid + ' · ' : '') + parts.join(' · ');
+    };
+    return settings.lang === 'both' ? pair(one('en'), one('es')) : one(mathLang());
+  }
+  function levelPicker() {
+    var u = ui();
+    var h = '<fieldset class="levels"><legend>' + esc(u.levelTitle) + '</legend>';
+    P.LEVELS.forEach(function (lv) {
+      h += '<label class="lv"><input type="radio" name="level" value="' + lv + '" data-set="level"' + (settings.level === lv ? ' checked' : '') + ' aria-describedby="level-help"><span>' + esc(u['level_' + lv]) + '</span></label>';
+    });
+    return h + '<p class="quiet small lv-help" id="level-help">' + esc(u['levelHelp_' + settings.level]) + ' ' + esc(u.levelNote) + '</p></fieldset>';
+  }
+  function pathCard() {
+    var u = ui(), nx = PATH.nextUp(progress, P.TYPES.map(function (t) { return t.id; }));
+    var h = '<section class="card path"><h2>' + esc(u.pathTitle) + '</h2>';
+    h += '<p class="small">' + esc(nx.id ? u['why_' + nx.reason] : u.why_mixed) + '</p><div class="row">';
+    if (nx.id) h += '<button class="btn primary small" data-type="' + nx.id + '">' + esc(u.reviewNext) + ': ' + esc(typeName(nx.id)) + '</button>';
+    h += '<button class="btn small" data-act="mixed" aria-describedby="mixed-help">' + esc(u.mixedBtn) + '</button></div><p class="small quiet" id="mixed-help">' + esc(u.mixedHelp) + '</p>';
+    return h + '</section>';
+  }
   function homeView() {
     var u = ui();
-    var h = '<section class="card hero"><h1>' + esc(u.tagline) + '</h1><ul class="promises">' +
-      u.promises.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p class="quiet small" style="margin-top:8px">' + esc(u.course) + '</p>' + (S && !S.finished ? '<p><a class="btn small" href="#study">' + esc(u.keepGoing) + ' →</a></p>' : '') + '</section>';
-    h += '<section class="card"><h2>' + esc(u.ownTitle) + '</h2><p class="quiet small">' + esc(u.ownHelp) + '</p>' +
-      '<form id="own-form" class="input-wrap" autocomplete="off"><label class="sr" for="own-input" style="position:absolute;left:-999px">' + esc(u.ownTitle) + '</label>' +
+    var h = '<div class="home">';
+    h += '<section class="card hero"><h1>' + esc(u.tagline) + '</h1><p class="unit"><strong>' + esc(u.unitNow) + '</strong> ' + esc(u.unitMore) + '</p><ul class="promises">' +
+      u.promises.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<p class="small" style="margin-top:8px"><a href="#refresh/logs">' + esc(u.newToLogs) + '</a></p>' +
+      (S && !S.finished ? '<p><a class="btn small" href="#study">' + esc(S.set ? u.keepGoingSet : u.keepGoing) + ' →</a></p>' : '') + '</section>';
+    h += '<section class="card own"><h2>' + esc(u.ownTitle) + '</h2><p class="quiet small">' + esc(u.ownHelp) + '</p>' +
+      '<form id="own-form" class="input-wrap" autocomplete="off"><label class="sr" for="own-input">' + esc(u.ownTitle) + '</label>' +
       '<input id="own-input" class="line-input" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="log_3(x) + log_3(x - 8) = 2">' +
       '<button class="btn primary" type="submit">' + esc(u.ownGo) + '</button></form>' +
       '<div class="preview" id="own-preview" aria-live="polite"></div>' + keyboard('own-input') +
       '<div id="own-msg"></div></section>';
-    h += '<div class="section-label">' + esc(u.practiceTitle) + '</div><p class="quiet small">' + esc(u.practiceHelp) + '</p><div class="grid">';
+    h += '<div class="practice"><h2 class="section-label">' + esc(u.practiceTitle) + '</h2><p class="quiet small">' + esc(u.practiceHelp) + '</p>' + levelPicker() + '<div class="grid">';
     P.TYPES.forEach(function (t) {
-      if (t.id === 'a1') h += '</div><div class="section-label">' + esc(u.storiesTitle) + '</div><div class="grid">';
-      var n = progress[t.id] || 0;
+      if (t.id === 'a1') h += '</div>' + pathCard() + '<h2 class="section-label">' + esc(u.storiesTitle) + '</h2><div class="grid">';
+      var st = statusText(progress[t.id]);
       var ex = t.id[0] === 'a' ? '<span class="t-ex">' + esc(L({ en: t.example, es: t.exEs })) + '</span>' : '<span class="t-ex">' + math(t.example) + '</span>';
-      h += '<button class="type" data-type="' + t.id + '"><span class="t-name">' + esc(L(t)) + '</span>' + ex +
-        (n ? '<span class="t-count">' + n + ' ' + esc(u.solved) + '</span>' : '') + '</button>';
+      h += '<button class="type' + (PATH.status(progress[t.id]) === 'solid' ? ' solid' : '') + '" data-type="' + t.id + '"><span class="t-name">' + esc(L(t)) + '</span>' + ex +
+        (st ? '<span class="t-count">' + esc(st) + '</span>' : '') + '</button>';
     });
-    h += '</div>';
+    h += '</div></div></div>';
     return h;
   }
+
+  // "Mixed review: problem 2 of 6", in the chosen language(s)
+  function setLabel(k, n) {
+    var one = function (lang) { return K.UI[lang].setTitle + ': ' + K.UI[lang].problemWord + ' ' + k + ' ' + K.UI[lang].ofWord + ' ' + n; };
+    return settings.lang === 'both' ? pair(one('en'), one('es')) : one(mathLang());
+  }
+  function lineLabel(key, n) { return settings.lang === 'both' ? pair(K.UI.en[key] + ' ' + n, K.UI.es[key] + ' ' + n) : K.UI[mathLang()][key] + ' ' + n; }
 
   function studyView() {
     if (!S) return homeView();
     var u = ui(), p = S.p;
     var h = '<div class="row no-print" style="margin-bottom:10px"><a class="btn small" href="#">← ' + esc(u.home) + '</a></div>';
     // Problem card
-    h += '<section class="card"><h1 class="p-title">' + esc(L(p.title)) + '</h1>';
+    // In a mixed review the type stays hidden until the problem is done: naming it is part of the skill.
+    var hide = S.set && !S.finished;
+    h += '<section class="card"><h1 class="p-title">' + esc(S.set ? setLabel(S.set.at + 1, S.set.ids.length) : L(p.title)) + '</h1>' +
+      (hide ? '<p class="quiet small">' + esc(u.setHidden) + '</p>' : '') + (!p.own && p.kind !== 'app' && p.level && p.level !== 'medium' ? '<p class="level-tag small">' + esc(u['level_' + p.level]) + '</p>' : '');
     if (p.kind === 'app') h += '<p class="story">' + both(p.story) + '</p>';
     else h += '<div class="prompt">' + math(p.prompt) + '</div>' + (p.solutions.some(function (v) { return !Number.isInteger(v); }) ? '<p class="quiet small" style="text-align:center">' + esc(u.roundRule) + '</p>' : '');
     h += '<div class="row"><button class="btn small" data-act="speak">🔈 ' + esc(u.readAloud) + '</button>' +
@@ -173,20 +224,30 @@ var u = ui();
       h += '<section class="card"><h2>' + esc(u.workTitle) + '</h2><p class="quiet small">' + esc(u.workHelp) + '</p>';
       if (S.lines.length) {
         h += '<ol class="lines" aria-label="' + attr(u.workTitle) + '">';
-        S.lines.forEach(function (ln) {
+        S.lines.forEach(function (ln, i) {
           var cls = { correct: 'ok', done: 'ok', candidates: 'cand', wrong: 'bad', identity: 'cand', parse: 'cand', unknown: 'cand' }[ln.res.status] || 'cand';
-          var mark = cls === 'ok' ? '✓' : (cls === 'bad' ? '✗' : '!');
-          h += '<li class="' + cls + '"><span class="mark" aria-hidden="true">' + mark + '</span><div class="content">' + math(ln.text) + '</div></li>';
+          var mark = cls === 'ok' ? '✓' : (cls === 'bad' ? '✗' : '!'), n = i + 1;
+          if (S.editing === i) {
+            h += '<li class="' + cls + ' editing"><span class="mark" aria-hidden="true">' + mark + '</span><form class="edit-form input-wrap" data-edit-form="' + i + '" autocomplete="off">' +
+              '<input class="line-input" id="edit-input" autocapitalize="off" spellcheck="false" value="' + raw(ln.text) + '" aria-label="' + attr(lineLabel('editLine', n)) + '">' +
+              '<button class="btn small primary" type="submit">' + esc(u.saveLine) + '</button><button class="btn small" type="button" data-act="edit-cancel">' + esc(u.cancel) + '</button>' +
+              (S.editMsg ? '<div class="small" style="flex-basis:100%" role="alert">' + both(S.editMsg) + '</div>' : '') + '</form></li>';
+            return;
+          }
+          h += '<li class="' + cls + '"><span class="mark" aria-hidden="true">' + mark + '</span><div class="content">' + math(ln.text) + '</div>' +
+            '<span class="line-tools"><button type="button" class="tool" data-edit="' + i + '" aria-label="' + attr(lineLabel('editLine', n)) + '" title="' + attr(lineLabel('editLine', n)) + '">✎</button>' +
+            '<button type="button" class="tool" data-del="' + i + '" aria-label="' + attr(lineLabel('deleteLine', n)) + '" title="' + attr(lineLabel('deleteLine', n)) + '">✕</button></span></li>';
         });
-        h += '</ol>';
+        h += '</ol><p class="small" style="margin:6px 0 0"><button type="button" class="btn small" data-act="undo">↶ ' + esc(u.undoLine) + '</button></p>';
       }
       if (S.lastRes) h += feedbackBox(S.lastRes);
       h += '<form id="line-form" class="input-wrap" autocomplete="off" style="margin-top:10px">' +
         '<input id="line-input" class="line-input" autocapitalize="off" spellcheck="false" aria-label="' + attr(u.workTitle) + '" placeholder="' + attr(p.kind === 'app' ? u.appPlaceholder : u.placeholder) + '">' +
         '<button class="btn primary" type="submit">' + esc(u.checkBtn) + '</button></form>' + (S.answered ? '<p style="margin-top:8px"><button type="button" class="btn small" data-act="skip-why">' + esc(u.skipWhy) + '</button></p>' : '') + '<div class="preview" id="line-preview" aria-live="polite"></div>' + keyboard('line-input') + '</section>';
+      // The hint ladder comes before the graph, so it is close at hand on a phone.
+      h += ladderView();
       var pic = G.forProblem(p, false, kit);
       if (pic) h += '<details class="card pic no-print" data-pic' + (S.pic ? ' open' : '') + '><summary><h2>' + esc(p.kind === 'app' ? u.pictureTitle : u.graphTitle) + '</h2></summary>' + pic + '</details>';
-      h += ladderView();
     } else {
       h += solutionView();
     }
@@ -220,7 +281,7 @@ var u = ui();
     var where = at >= 0 ? u.stepOf : (done.length ? u.stepOwn : u.stepFirst);
     var rungs = [
       { title: u.rung1, body: both(p.nudge) },
-      { title: u.rung2, body: both(p.method) },
+      { title: u.rung2, body: both(p.method) + (p.refreshers && p.refreshers[0] && K.REFRESHERS[p.refreshers[0]] ? '<p class="small" style="margin-top:6px"><a href="#refresh/' + p.refreshers[0] + '">' + esc(u.refresherLink) + ' ' + esc(L(K.REFRESHERS[p.refreshers[0]].name)) + '</a></p>' : '') },
       { title: u.rung3, body: next ? '<p class="small quiet">' + esc(where) + '</p>' + math(next.math) + '<div class="why">' + both({ en: next.en, es: next.es }) + '</div>' : esc(u.nextGeneric) },
       { title: u.rung4, body: '' }
     ];
@@ -275,7 +336,7 @@ var u = ui();
 
   function solutionView() {
     var u = ui(), p = S.p;
-    var h = '<section class="card"><h2 id="sol-title" tabindex="-1">' + esc(u.solutionTitle) + '</h2>';
+    var h = '<section class="card"><h2 id="sol-title" tabindex="-1">' + esc(u.solutionTitle) + '</h2>' + (S.set ? '<p class="this-was"><strong>' + esc(u.thisWas) + '</strong> ' + esc(L(p.title)) + '</p>' : '');
     h += S.shown ? '<p class="quiet">' + esc(p.steps.length ? u.shownSolution : u.noSteps) + '</p>' : '<div class="celebrate">' + esc(S.skipped ? u.rightAnswer : u.youDidIt) + '</div>' + (p.steps.length ? '' : '<p class="quiet small">' + esc(u.noSteps) + '</p>');
     if (p.steps.length) {
       if (p.steps.length > 1) h += '<div class="player no-print" role="group" aria-label="' + attr(u.playSteps) + '"><button type="button" class="btn small" data-play="play">▶ ' + esc(u.playSteps) + '</button><button type="button" class="btn small" data-play="prev" hidden>' + esc(u.prev) + '</button><button type="button" class="btn small" data-play="next" hidden>' + esc(u.next) + '</button><button type="button" class="btn small" data-play="all" hidden>' + esc(u.showAll) + '</button><span class="small quiet" id="play-at"></span></div>';
@@ -290,8 +351,10 @@ var u = ui();
     } else {
       h += '<div class="answer-box">';
       if (p.exact) h += '<div><span class="small quiet">' + esc(u.exact) + '</span><br>' + math(p.exact) + '</div>';
-      if (p.approx != null) h += '<div><span class="small quiet">' + esc(u.approx) + '</span><br>' + math('x = ' + p.approx) + '</div>';
-      if (!p.exact && p.solutions.length) h += '<div><span class="small quiet">' + esc(u.approx) + '</span><br>' + math('x = ' + p.solutions.map(function (v) { return +v.toFixed(4); }).join(' or ')) + '</div>';
+      var vn = p.varName || 'x';
+      if (p.approxList) h += '<div><span class="small quiet">' + esc(u.approx) + '</span><br>' + math(p.approxList.map(function (v) { return vn + ' = ' + v; }).join(' or ')) + '</div>';
+      else if (p.approx != null) h += '<div><span class="small quiet">' + esc(u.approx) + '</span><br>' + math(vn + ' = ' + p.approx) + '</div>';
+      if (!p.exact && p.solutions.length) h += '<div><span class="small quiet">' + esc(u.approx) + '</span><br>' + math(p.solutions.map(function (v) { return vn + ' = ' + +v.toPrecision(6); }).join(' or ')) + '</div>';
       h += '</div>';
     }
     var pic = G.forProblem(p, true, kit);
@@ -300,8 +363,9 @@ var u = ui();
     if (hadImpostor && K.EXHIBITS[13]) h += '<details class="exhibit"><summary>' + esc(u.seeExhibit) + ' ' + esc(L(K.EXHIBITS[13].name)) + '</summary><div class="inner">' + exhibitBody(13, true) + '</div></details>';
     if (pic) h += '<h3 style="margin-top:16px">' + esc(u.graphDone) + '</h3>' + pic;
     h += '<div class="row no-print" style="margin-top:14px">';
-    if (!p.generic) h += '<button class="btn primary" data-act="fresh">' + esc(u.fresh) + '</button><button class="btn" data-act="worksheet">' + esc(u.print) + '</button>';
-    h += '<a class="btn" href="#">' + esc(u.another) + '</a></div></section>';
+    if (S.set) h += S.set.at < S.set.ids.length - 1 ? '<button class="btn primary" data-act="set-next">' + esc(u.setNext) + ' →</button>' : '<a class="btn primary" href="#set">' + esc(u.setDone) + ' →</a>';
+    else if (!p.generic) h += '<button class="btn primary" data-act="fresh">' + esc(u.fresh) + '</button><button class="btn" data-act="worksheet">' + esc(u.print) + '</button>';
+    h += '<a class="btn" href="#">' + esc(S.set ? u.home : u.another) + '</a></div></section>';
     return h;
   }
   function appAnswerText(p) {
@@ -319,9 +383,10 @@ var u = ui();
 
   function museumView(focus) {
     var u = ui();
-    var h = '<h1>' + esc(u.museumTitle) + '</h1><p>' + esc(u.museumIntro) + '</p>';
-    Object.keys(K.EXHIBITS).forEach(function (id) {
-      h += '<section class="card exhibit-card" id="exhibit-' + id + '"><span class="tag">#' + id + '</span><h2>' + esc(L(K.EXHIBITS[id].name)) + '</h2>' + exhibitBody(id) + '</section>';
+    var h = '<h1>' + esc(u.museumTitle) + '</h1><p>' + esc(u.museumIntro) + '</p><p class="quiet small">' + esc(u.museumCount) + '</p>';
+    // Numbered within this unit, so the list does not look as if exhibits are missing.
+    Object.keys(K.EXHIBITS).forEach(function (id, i) {
+      h += '<section class="card exhibit-card" id="exhibit-' + id + '"><span class="tag">' + esc(u.exhibitWord) + ' ' + (i + 1) + '</span><h2>' + esc(L(K.EXHIBITS[id].name)) + '</h2>' + exhibitBody(id) + '</section>';
     });
     h += '<p class="quiet">' + esc(u.moreExhibits) + ' ' + esc(L({ en: K.MORE_EXHIBITS.en.join(', ') + '.', es: K.MORE_EXHIBITS.es.join(', ') + '.' })) + '</p>';
     return h;
@@ -331,14 +396,23 @@ var u = ui();
     var u = ui(), r = K.REFRESHERS[id];
     var h = '<p>' + both(r.intro) + '</p><ul class="rules">';
     r.rules.forEach(function (rule, i) { h += '<li>' + math(rule) + '<div class="small quiet">' + esc(L({ en: r.ruleWords.en[i], es: r.ruleWords.es[i] })) + '</div></li>'; });
-    h += '</ul>' + (compact ? '' : G.fixed(id, kit)) + '<form class="quiz input-wrap" data-quiz="' + id + '" autocomplete="off"><label style="flex-basis:100%;font-weight:600">' + esc(u.quickCheck) + ': ' + prose(L(r.quiz.q)) + '</label>' +
-      '<input class="line-input" style="flex:0 1 160px" aria-label="' + attr(u.quickCheck) + '"><button class="btn" type="submit">' + esc(u.checkAnswer) + '</button><div class="quiz-msg small" style="flex-basis:100%" aria-live="polite"></div></form>';
-    return h;
+    return h + '</ul>' + (compact ? '' : G.fixed(id, kit)) + quizForm(id);
+  }
+  // One quick-check question at a time, with "Another question" to go through them all.
+  var quizAt = {};
+  function quizForm(id) {
+    var u = ui(), r = K.REFRESHERS[id], i = quizAt[id] || 0, q = r.quiz[i], n = r.quiz.length;
+    var count = settings.lang === 'both' ? pair(K.UI.en.quickCheck + ' (' + (i + 1) + ' ' + K.UI.en.ofWord + ' ' + n + ')', K.UI.es.quickCheck + ' (' + (i + 1) + ' ' + K.UI.es.ofWord + ' ' + n + ')') : K.UI[mathLang()].quickCheck + ' (' + (i + 1) + ' ' + K.UI[mathLang()].ofWord + ' ' + n + ')';
+    return '<form class="quiz input-wrap" data-quiz="' + id + '" data-q="' + i + '" autocomplete="off"><label for="quiz-' + id + '" style="flex-basis:100%;font-weight:600">' + esc(count) + ': ' + prose(L(q.q)) + '</label>' +
+      '<input class="line-input" id="quiz-' + id + '" style="flex:0 1 180px" autocapitalize="off" spellcheck="false"><button class="btn" type="submit">' + esc(u.checkAnswer) + '</button>' +
+      (n > 1 ? '<button class="btn small" type="button" data-act="quiz-next" data-id="' + id + '">' + esc(u.anotherQuestion) + ' →</button>' : '') +
+      '<div class="quiz-msg small" style="flex-basis:100%" aria-live="polite"></div></form>';
   }
   function refreshView() {
     var u = ui();
     var h = '<h1>' + esc(u.refreshTitle) + '</h1><p>' + esc(u.refreshIntro) + '</p>';
     if (S && !S.finished) h += '<p><a class="btn small" href="#study">← ' + esc(u.backToProblem) + '</a></p>';
+    h += '<nav class="toc" aria-label="' + attr(u.refreshTitle) + '"><ul>' + Object.keys(K.REFRESHERS).map(function (id) { return '<li><a href="#refresh/' + id + '">' + esc(L(K.REFRESHERS[id].name)) + '</a></li>'; }).join('') + '</ul></nav>';
     Object.keys(K.REFRESHERS).forEach(function (id) {
       h += '<section class="card" id="refresh-' + id + '"><h2>' + esc(L(K.REFRESHERS[id].name)) + '</h2>' + refresherBody(id) + '</section>';
     });
@@ -360,17 +434,24 @@ var u = ui();
   }
 
   // Printable worksheet: same seed -> same problems, so the QR answer key matches.
-  function worksheetView(type, seed, key) {
+  // A worksheet or answer-key link that is cut off or mistyped gets a clear message.
+  function badLinkView(key) {
     var u = ui();
+    return '<section class="card"><h1>' + esc(key ? u.badKeyTitle : u.badSheetTitle) + '</h1><p>' + esc(u.badLink) + '</p><div class="row"><a class="btn primary" href="#">' + esc(u.home) + '</a></div></section>';
+  }
+  function worksheetView(type, seed, key, level) {
+    var u = ui(), ok = P.sheetLink(type, seed, level);
+    if (!ok) return badLinkView(key);
+    seed = ok.seed; level = ok.level;
     P.setSeed(seed);
     var probs = [], seen = {};
-    for (var i = 0, tries = 0; probs.length < 6 && tries < 60; tries++) { var q = P.make(type), id = q.prompt || q.story.en; if (!seen[id] || tries > 40) { seen[id] = 1; probs.push(q); } }
+    for (var i = 0, tries = 0; probs.length < 6 && tries < 60; tries++) { var q = P.make(type, { level: level }), id = q.prompt || q.story.en; if (!seen[id] || tries > 40) { seen[id] = 1; probs.push(q); } }
     P.setSeed(null);
     var t = P.TYPES.filter(function (x) { return x.id === type; })[0];
     var base = location.href.split('#')[0];
-    var keyUrl = base + '#key/' + type + '/' + seed;
+    var keyUrl = base + '#key/' + type + '/' + seed + (level !== 'medium' ? '/' + level : '');
     var h = '<div class="row no-print" style="margin-bottom:10px"><a class="btn small" href="#">← ' + esc(u.home) + '</a>' + (key ? '' : '<button class="btn small primary" data-act="print">' + esc(u.printNow) + '</button>') + '</div>';
-    h += '<section class="card sheet"><div class="sheet-head"><div><h1>' + esc(key ? u.worksheetKey : u.worksheetTitle) + '</h1><p>' + esc(L(t)) + ' · Open Door Math</p>' + (key ? '' : '<p>' + esc(u.worksheetName) + ': ______________________</p>') + '</div>';
+    h += '<section class="card sheet"><div class="sheet-head"><div><h1>' + esc(key ? u.worksheetKey : u.worksheetTitle) + '</h1><p>' + esc(L(t)) + (t.id[0] === 't' ? ' · ' + esc(u['level_' + level]) : '') + ' · Open Door Math</p>' + (key ? '' : '<p>' + esc(u.worksheetName) + ': ______________________</p>') + '</div>';
     if (!key && typeof qrcode === 'function') {
       var qr = qrcode(0, 'M'); qr.addData(keyUrl); qr.make();
       h += '<div class="sheet-qr">' + qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true }) + esc(u.worksheetScan) + '</div>';
@@ -379,10 +460,28 @@ var u = ui();
     probs.forEach(function (p) {
       var q = p.kind === 'app' ? '<p class="story">' + prose(L(p.story)) + '</p>' : math(p.prompt);
       var a = '';
-      if (key) a = '<div style="margin-top:4px"><strong>' + (p.kind === 'app' ? esc(appAnswerText(p)) : math(p.exact) + (p.approx != null ? ' ≈ ' + p.approx : '')) + '</strong></div>';
+      if (key) a = '<div style="margin-top:4px"><strong>' + (p.kind === 'app' ? esc(appAnswerText(p)) : math(p.exact) + (p.approxList ? ' ≈ ' + p.approxList.join(', ') : (p.approx != null ? ' ≈ ' + p.approx : ''))) + '</strong></div>';
       h += '<li>' + q + a + '</li>';
     });
     h += '</ol></section>';
+    return h;
+  }
+
+  // ---------- how a mixed review went ----------
+  function setView() {
+    var u = ui();
+    if (!S || !S.set) return homeView();
+    var set = S.set, h = '<div class="row" style="margin-bottom:10px"><a class="btn small" href="#">← ' + esc(u.home) + '</a></div><section class="card"><h1>' + esc(u.setSummary) + '</h1><ol class="set-list">';
+    set.ids.forEach(function (id, i) {
+      var r = set.results[i], icon = r === 'own' ? '✓' : (r === 'hint' ? '◐' : (r === 'shown' ? '○' : '·'));
+      h += '<li class="set-' + (r || 'open') + '"><span class="mark" aria-hidden="true">' + icon + '</span><span><strong>' + esc(typeName(id)) + '</strong><br><span class="small">' + esc(r ? u['outcome_' + r] : u.outcome_open) + '</span></span></li>';
+    });
+    h += '</ol>';
+    var nx = PATH.nextUp(progress, P.TYPES.map(function (t) { return t.id; }));
+    var own = set.results.filter(function (r) { return r === 'own'; }).length;
+    h += '<p>' + esc(L({ en: own + ' of ' + set.ids.length + ' on your own.', es: own + ' de ' + set.ids.length + ' por tu cuenta.' })) + '</p>';
+    if (nx.id) h += '<p>' + esc(u['why_' + nx.reason]) + '</p>';
+    h += '<div class="row">' + (nx.id ? '<button class="btn primary" data-type="' + nx.id + '">' + esc(u.reviewNext) + ': ' + esc(typeName(nx.id)) + '</button>' : '') + '<button class="btn" data-act="mixed">' + esc(u.mixedAgain) + '</button></div></section>';
     return h;
   }
 
@@ -392,7 +491,7 @@ var u = ui();
     var u = K.UI[mathLang()], t = [u.reportWhat, '', '', '---'];
     t.push(u.reportProblem + ': ' + (S ? (S.p.kind === 'app' ? S.p.story[mathLang()] : S.p.prompt) : u.reportNone));
     if (S && S.lines.length) { t.push(u.reportLines + ':'); S.lines.forEach(function (ln, i) { t.push((i + 1) + '. ' + ln.text + '  [' + ln.res.status + ']'); }); }
-    t.push(u.reportLang + ': ' + settings.lang, 'Open Door Math 3');
+    t.push(u.reportLang + ': ' + settings.lang, 'Open Door Math 4');
     return t.join('\n');
   }
   function reportView() {
@@ -406,7 +505,7 @@ var u = ui();
 
   // ---------- render + routing ----------
   function render() {
-    var hash = location.hash.replace(/^#/, '');
+    var hash = location.hash.replace(/^#/, ''); jump = null;
     var parts = hash.split('/');
     var view = parts[0] || 'home';
     var h;
@@ -416,7 +515,8 @@ var u = ui();
     else if (view === 'refresh') { h = refreshView(); setNav('refresh'); }
     else if (view === 'settings') { h = settingsView(); setNav('settings'); }
     else if (view === 'report') { h = reportView(); setNav(''); }
-    else if (view === 'worksheet' || view === 'key') { h = worksheetView(parts[1], +parts[2] || 1, view === 'key'); setNav(''); }
+    else if (view === 'set') { h = setView(); setNav(''); }
+    else if (view === 'worksheet' || view === 'key') { h = worksheetView(parts[1], parts[2], view === 'key', parts[3]); setNav(''); }
     else { h = homeView(); setNav('home'); }
     main.innerHTML = h;
     G.wire(main, kit);
@@ -424,12 +524,13 @@ var u = ui();
     document.title = (view === 'home' || !ttl ? '' : plainText(ttl.innerHTML.replace(/<span class="es2".*$/, '')) + ' - ') + 'Open Door Math';
     var li = document.getElementById('line-input');
     if (li && S && S.draft) { li.value = S.draft; updatePreview(li); }
-    if (view === 'museum' && parts[1]) { var el = document.getElementById('exhibit-' + parts[1]); if (el) el.scrollIntoView(); }
+    if ((view === 'museum' || view === 'refresh') && parts[1]) { var el = document.getElementById((view === 'museum' ? 'exhibit-' : 'refresh-') + parts[1]); if (el) { el.scrollIntoView(); el.setAttribute('tabindex', '-1'); jump = el; } }
     if (view === 'settings' && navigator.serviceWorker && navigator.serviceWorker.controller) {
       var st = document.getElementById('offline-status'); if (st) st.innerHTML = esc(ui().offlineReady) + ' ' + esc(ui().installHint);
     }
   }
-  window.addEventListener('hashchange', function () { render(); main.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+  var jump = null; // a section the link pointed to, such as one refresher
+  window.addEventListener('hashchange', function () { render(); if (jump) { jump.focus({ preventScroll: true }); jump.scrollIntoView(); } else { main.focus({ preventScroll: true }); window.scrollTo(0, 0); } });
 
   function updatePreview(input) {
     var pv = document.getElementById(input.id === 'own-input' ? 'own-preview' : 'line-preview');
@@ -442,8 +543,39 @@ var u = ui();
   }
 
   function finish() {
-    S.finished = true; S.draft = ''; keep(); play.at = -1; render();
+    S.finished = true; S.draft = ''; S.editing = null; keep(); play.at = -1; render();
     var t = document.getElementById('sol-title'); if (t) t.focus();
+  }
+  // How the problem went: on your own, with a hint, or with the full solution. It feeds "what to review next".
+  function complete(outcome) {
+    if (!S.recorded && !S.p.generic) { PATH.record(progress, S.p.type, outcome); save('odm-progress', progress); }
+    if (S.set) S.set.results[S.set.at] = outcome;
+    S.recorded = true;
+    finish();
+  }
+  function outcome() { return S.shown ? 'shown' : ((S.hints && S.hints[2]) || S.skipped ? 'hint' : 'own'); }
+  // Check every line again, in order, after one is changed or taken away.
+  function recheck() {
+    var past = [];
+    S.wrongCount = 0;
+    S.lines.forEach(function (ln) {
+      ln.res = C.check(S.p, ln.text, past);
+      if (ln.res.status === 'wrong') S.wrongCount++;
+      if (/^(correct|extra|candidates)$/.test(ln.res.status)) past.push(ln.text);
+    });
+    S.lastRes = S.lines.length ? S.lines[S.lines.length - 1].res : null;
+    S.answered = S.lines.some(function (ln) { return ln.res.status === 'done'; });
+  }
+  // After a line is checked: a bare answer asks for one line of work; a worked answer finishes.
+  function afterLine(text, res) {
+    var worked = accepted().length > 0;
+    if (res.status === 'done' && !worked && !C.showsWork(text) && (S.p.kind === 'app' || S.p.solutions.length)) { S.answered = true; return false; }
+    if (res.status === 'done' || (S.answered && /^(correct|candidates)$/.test(res.status))) { complete(outcome()); say(attr(ui().youDidIt)); return true; }
+    return false;
+  }
+  function startSet() {
+    var set = { ids: PATH.mixedSet(progress), at: 0, level: settings.level, results: [] };
+    startProblem(P.make(set.ids[0], { level: set.level }), set);
   }
 
   // ---------- events ----------
@@ -461,7 +593,29 @@ var u = ui();
   main.addEventListener('click', function (e) {
     var t = e.target.closest('button, a');
     if (!t) return;
-    if (t.dataset.type) { startProblem(P.make(t.dataset.type)); return; }
+    if (t.dataset.type) { startProblem(P.make(t.dataset.type, { level: settings.level })); return; }
+    if (t.dataset.act === 'keys') {
+      settings.keys = t.getAttribute('aria-expanded') !== 'true'; save('odm-settings', settings);
+      Array.prototype.forEach.call(main.querySelectorAll('.keys-toggle'), function (b) { b.setAttribute('aria-expanded', String(settings.keys)); b.innerHTML = '⌨ ' + esc(settings.keys ? ui().keysHide : ui().keysShow); });
+      Array.prototype.forEach.call(main.querySelectorAll('.keys'), function (k) { k.hidden = !settings.keys; });
+      return;
+    }
+    if (t.dataset.act === 'mixed') { startSet(); return; }
+    if (t.dataset.act === 'set-next' && S && S.set) { var st = S.set; st.at++; startProblem(P.make(st.ids[st.at], { level: st.level }), st); return; }
+    if (t.dataset.act === 'quiz-next') { var qid = t.dataset.id; quizAt[qid] = ((quizAt[qid] || 0) + 1) % K.REFRESHERS[qid].quiz.length; var form = t.closest('form'); form.outerHTML = quizForm(qid); var nf = main.querySelector('form[data-quiz="' + qid + '"] input'); if (nf) nf.focus(); return; }
+    if (S && !S.finished && (t.dataset.edit != null || t.dataset.del != null || t.dataset.act === 'undo' || t.dataset.act === 'edit-cancel')) {
+      if (t.dataset.edit != null) { S.editing = +t.dataset.edit; S.editMsg = null; }
+      else if (t.dataset.act === 'edit-cancel') { S.editing = null; S.editMsg = null; }
+      else {
+        var at = t.dataset.del != null ? +t.dataset.del : S.lines.length - 1;
+        if (at < 0) return;
+        S.lines.splice(at, 1); S.editing = null; recheck();
+        say(attr(lineLabel('lineDeleted', at + 1)));
+      }
+      keep(); render();
+      var focusTo = document.getElementById(S.editing != null ? 'edit-input' : 'line-input'); if (focusTo) focusTo.focus();
+      return;
+    }
     if (t.dataset.ins != null || t.dataset.act === 'back' || t.dataset.act === 'clear') {
       var group = t.closest('.keys'); var inp = document.getElementById(group.dataset.for);
       if (!inp) return;
@@ -489,12 +643,12 @@ var u = ui();
       } else { stopPlay(); showStep(k === 'all' ? -1 : play.at + (k === 'next' ? 1 : -1)); if (t.disabled || t.hidden) main.querySelector('[data-play="play"]').focus(); }
       return;
     }
-    if (act === 'skip-why' && S) { S.skipped = true; finish(); return; }
+    if (act === 'skip-why' && S) { S.skipped = true; complete('hint'); return; }
     if (t.dataset.rung != null) {
       var i = +t.dataset.rung;
       if (i === 3) {
         if (!unlocked()) { say(attr(ui().rung4Locked)); return; }
-        S.shown = true; finish(); return;
+        S.shown = true; complete('shown'); return;
       }
       S.rungs[i] = !S.rungs[i]; if (S.rungs[i]) { S.hints = S.hints || []; S.hints[i] = true; }
       keep(); render();
@@ -515,10 +669,10 @@ var u = ui();
       return;
     }
     if (t.id === 'report-gh') { t.href = REPO + '?title=' + encodeURIComponent('Problem report') + '&body=' + encodeURIComponent(document.getElementById('report-text').value); return; }
-    if (act === 'fresh' && S) { startProblem(P.make(S.p.type)); return; }
-    if (act === 'worksheet' && S) { location.hash = '#worksheet/' + S.p.type + '/' + (1 + Math.floor(Math.random() * 999999)); return; }
+    if (act === 'fresh' && S) { startProblem(P.make(S.p.type, { level: S.p.own ? settings.level : (S.p.level || settings.level) })); return; }
+    if (act === 'worksheet' && S) { var lv = S.p.own ? settings.level : (S.p.level || 'medium'); location.hash = '#worksheet/' + S.p.type + '/' + (1 + Math.floor(Math.random() * 999999)) + (lv !== 'medium' && S.p.kind !== 'app' ? '/' + lv : ''); return; }
     if (act === 'print') { try { window.print(); } catch (err) { /* printing blocked in this preview */ } return; }
-    if (act === 'reset') { progress = {}; save('odm-progress', progress); S = null; save('odm-current', null); t.textContent = '✓'; return; }
+    if (act === 'reset') { progress = PATH.migrate({}); save('odm-progress', progress); S = null; save('odm-current', null); t.textContent = '✓'; return; }
   });
 
   main.addEventListener('submit', function (e) {
@@ -541,22 +695,33 @@ var u = ui();
       if (res.status !== 'parse') { S.lines.push({ text: S.p.kind === 'app' ? C.cleanNumbers(text) : text, res: res }); }
       if (res.status === 'wrong') S.wrongCount++;
       // A bare answer is not finished until one line shows the thinking.
-      var worked = accepted().length > 0;
-      if (res.status === 'done' && !worked && !C.showsWork(text) && (S.p.kind === 'app' || S.p.solutions.length)) S.answered = true;
-      else if (res.status === 'done' || (S.answered && /^(correct|candidates)$/.test(res.status))) {
-        if (!S.p.generic) { progress[S.p.type] = (progress[S.p.type] || 0) + 1; save('odm-progress', progress); }
-        finish(); say(attr(ui().youDidIt)); return;
-      }
+      if (afterLine(text, res)) return;
       if (/^(correct|extra|candidates)$/.test(res.status)) S.rungs[2] = false; // the next step is a new hint: let the student ask for it
       keep(); render();
       say(S.answered && res.status === 'done' ? attr(ui().needWhy) : attr(L(res.msg)));
       var ni = document.getElementById('line-input'); if (ni) ni.focus();
       return;
     }
+    if (f.dataset.editForm != null) {
+      var k = +f.dataset.editForm, v2 = document.getElementById('edit-input').value.trim();
+      if (!v2) return;
+      var test = C.check(S.p, v2, []);
+      if (test.status === 'parse') { S.editMsg = test.msg; keep(); render(); var ei = document.getElementById('edit-input'); if (ei) { ei.value = v2; ei.focus(); } return; }
+      S.lines[k].text = S.p.kind === 'app' ? C.cleanNumbers(v2) : v2; S.editing = null; S.editMsg = null; recheck();
+      var mine = S.lines[k].res;
+      S.lastRes = mine;
+      if (k === S.lines.length - 1 && afterLine(v2, mine)) return;
+      keep(); render(); say(attr(L(mine.msg)));
+      var back = document.getElementById('line-input'); if (back) back.focus();
+      return;
+    }
     if (f.dataset.quiz) {
-      var r = K.REFRESHERS[f.dataset.quiz], ans = f.querySelector('input').value.replace(/\s|\*/g, '').replace('²', '^2').toLowerCase();
-      var ok = ans === r.quiz.answer.replace(/\s/g, '') || (r.quiz.answer === '-1' && /^(x=)?-1$/.test(ans));
-      f.querySelector('.quiz-msg').innerHTML = '<span style="color:var(--' + (ok ? 'good' : 'bad') + ');font-weight:600">' + esc(ok ? ui().correct : ui().notQuite) + '</span>';
+      var r = K.REFRESHERS[f.dataset.quiz], q = r.quiz[+f.dataset.q || 0], box = f.querySelector('.quiz-msg');
+      var ok = K.checkQuiz(q, f.querySelector('input').value);
+      if (ok == null) return;
+      f.dataset.tries = (+f.dataset.tries || 0) + 1;
+      var why = ok || +f.dataset.tries >= 2 ? '<div style="margin-top:4px">' + (ok ? '' : esc(ui().answerWas) + ' ' + prose(q.answer) + '. ') + both(q.why) + '</div>' : '';
+      box.innerHTML = '<span style="color:var(--' + (ok ? 'good' : 'bad') + ');font-weight:600">' + esc(ok ? ui().correct : ui().notQuite) + '</span>' + why;
     }
   });
 
@@ -565,6 +730,7 @@ var u = ui();
     if (!k) return;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     save('odm-settings', settings); applySettings(); render();
+    var again = main.querySelector(k === 'level' ? 'input[name="level"]:checked' : '[data-set="' + k + '"]'); if (again) again.focus();
   });
 
   // The language switch in the top bar changes the whole page at once and keeps what is typed.

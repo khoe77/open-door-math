@@ -115,7 +115,7 @@
     edges = near(edges);
     var size = function (n, x) { var r = E.sEval(n, x); return r && r.s > 0 ? r.l : null; };
     var useGap = sols.length > 0 && sols.every(function (s) { var a = size(eq.lhs, s), b = size(eq.rhs, s); return a != null && b != null && (a > 13 || a < -7); });
-    if (p.type === 't2' && p.par && p.par.two) useGap = true;
+    if (p.useGap || (p.type === 't2' && p.par && p.par.two)) useGap = true;
     var pts = sols.concat(extra, edges);
     if (!pts.length) pts = [-4, 4];
     if (pts.every(function (x) { return Math.abs(x) <= 12; })) pts.push(0);
@@ -254,6 +254,18 @@
     if (id === '15') return growth(5000, 0.06, 10, true, h);
     if (id === 'substitution') return expLevels(8, -3, h);
     if (id === 'quadratic') return equation({ prompt: 'x^2 - 8x - 9 = 0', solutions: [-1, 9], extraneous: [], varName: 'x' }, false, h);
+    if (id === 'logs') { // 2^x and log_2(x) undo each other
+      var up = function (x) { return Math.pow(2, x); }, lg2 = function (x) { return x > 0 ? Math.log(x) / Math.LN2 : null; };
+      f = frame(-3, 8.5, -3.5, 8.5);
+      s = '<rect class="g-shade" x="' + L + '" y="' + TP + '" width="' + r1(f.X(0) - L) + '" height="' + (H - TP - B) + '"/>' + axes(f, {}) + '<g clip-path="CLIP">' + curve(f, function (x) { return x; }, 'c3') + curve(f, up, 'c1') + curve(f, lg2, 'c2') + '</g>' +
+        dot(f, 3, 8, 'c1', '(3, 8)', 9, 4) + dot(f, 8, 3, 'c2', '(8, 3)', -9, 18, 'end');
+      var lm = slider(f, 'x'); lm.min = 0.25; lm.start = 4; lm.series = [{ f: up, c: 'c1' }, { f: lg2, c: 'c2' }];
+      lm.read = function (x) { return x <= 0 ? T('x = ' + plain(x) + ': log_2(x) does not exist here.', 'x = ' + plain(x) + ': log_2(x) no existe aquí.') : T('x = ' + plain(+x.toPrecision(3)) + ': 2^x = ' + plain(+up(x).toPrecision(4)) + ', and log_2(x) = ' + plain(+lg2(x).toPrecision(4)) + '.', 'x = ' + plain(+x.toPrecision(3)) + ': 2^x = ' + plain(+up(x).toPrecision(4)) + ', y log_2(x) = ' + plain(+lg2(x).toPrecision(4)) + '.'); };
+      return figure({ svg: s, model: lm, legend: [['c1', '2^x', true], ['c2', 'log_2(x)', true], ['c3', 'y = x', true], ['shade', T('log_2(x) does not exist here', 'log_2(x) no existe aquí')]],
+        caption: T('log_2 undoes 2^x: 2^3 = 8 and log_2(8) = 3. The two curves are mirror images across the line y = x. The log curve exists only to the right of 0.', 'log_2 deshace 2^x: 2^3 = 8 y log_2(8) = 3. Las dos curvas son reflejos una de la otra respecto a la recta y = x. La curva del logaritmo solo existe a la derecha del 0.'),
+        alt: T('Graph of 2 to the x and log base 2 of x, mirror images across the line y equals x. The point 3, 8 on one matches the point 8, 3 on the other.', 'Gráfica de 2 a la x y del logaritmo en base 2 de x, reflejos respecto a la recta y igual a x. El punto 3, 8 de una corresponde al punto 8, 3 de la otra.') }, h);
+    }
+    if (id === 'domain') return equation({ prompt: 'log(x - 3) = 1', solutions: [13], extraneous: [], varName: 'x' }, false, h);
     return '';
   }
 

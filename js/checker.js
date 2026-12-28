@@ -155,8 +155,9 @@
       num(Math.pow(10, k.k) - k.c, 'ln has base e, not base 10.', 'ln tiene base e, no base 10.');
     }
     if (p.type === 't4' && !k.ln) { inner = k.a + 'x' + sg(k.c); num((Math.pow(k.b, k.k) + k.c) / k.a, 'Check the sign when you undo ' + sg(k.c) + '.', 'Revisa el signo al deshacer ' + sg(k.c) + '.'); if (k.b === 10) num((Math.exp(k.k) - k.c) / k.a, '"log" with no base means base 10, not e.', '"log" sin base significa base 10, no e.'); }
-    if (p.type === 't5') { inner = 'x/(x-' + k.c + ')'; P = Math.pow(k.b, k.k); eq('x = ' + P + 'x - ' + k.c, 'Distribute: ' + P + ' multiplies both x and ' + k.c + '.', 'Distribuye: ' + P + ' multiplica a x y también a ' + k.c + '.'); }
-    if (p.type === 't6') { inner = 'x*(x-' + k.c + ')'; P = Math.pow(k.b, k.k); eq('x^2 - ' + k.c + ' = ' + P, 'Distribute: x multiplies both x and ' + k.c + '.', 'Distribuye: x multiplica a x y también a ' + k.c + '.'); eq('(x+' + k.r1 + ')*(x-' + (-k.r2) + ')=0', 'The numbers are right, but the signs in the factors are switched. Multiply them back out to check.', 'Los números son correctos, pero los signos de los factores están cambiados. Multiplícalos para comprobar.'); eq('x^2 - ' + k.c + 'x + ' + P + ' = 0', 'When ' + P + ' moves to the other side, its sign changes.', 'Cuando ' + P + ' pasa al otro lado, cambia de signo.'); }
+    if (p.type === 't5' && k.flip) { inner = '(x+' + k.c + ')/x'; }
+    if (p.type === 't5' && !k.flip) { inner = 'x/(x-' + k.c + ')'; P = Math.pow(k.b, k.k); eq('x = ' + P + 'x - ' + k.c, 'Distribute: ' + P + ' multiplies both x and ' + k.c + '.', 'Distribuye: ' + P + ' multiplica a x y también a ' + k.c + '.'); }
+    if (p.type === 't6') { inner = 'x*(x' + sg(-k.c) + ')'; P = Math.pow(k.b, k.k); eq('x^2' + sg(-k.c) + ' = ' + P, 'Distribute: x multiplies both x and ' + Math.abs(k.c) + '.', 'Distribuye: x multiplica a x y también a ' + Math.abs(k.c) + '.'); eq('(x+' + k.r1 + ')*(x-' + (-k.r2) + ')=0', 'The numbers are right, but the signs in the factors are switched. Multiply them back out to check.', 'Los números son correctos, pero los signos de los factores están cambiados. Multiplícalos para comprobar.'); eq('x^2' + sg(-k.c) + 'x + ' + P + ' = 0', 'When ' + P + ' moves to the other side, its sign changes.', 'Cuando ' + P + ' pasa al otro lado, cambia de signo.'); }
     if (inner) { // turning a log into a power
       base = ' Exponential form: the base is ' + k.b + ' and the exponent is ' + k.k + ', so it equals ' + k.b + '^' + k.k + '.'; var bs = ' Forma exponencial: la base es ' + k.b + ' y el exponente es ' + k.k + ', así que es igual a ' + k.b + '^' + k.k + '.';
       eq(inner + ' = ' + k.b * k.k, 'It looks like you multiplied ' + k.b + ' by ' + k.k + '.' + base, 'Parece que multiplicaste ' + k.b + ' por ' + k.k + '.' + bs);
@@ -298,7 +299,7 @@
         for (var j = 0; i < 0 && j < sols.length; j++) {
           // accept rounded decimals: 3 places, or 5 digits for very large answers
           var s = sols[j], off = Math.abs(v - s);
-          if (!Number.isInteger(s) && (off <= 0.0005 + 1e-12 && off <= 0.005 * Math.abs(s) || off <= 1e-5 * Math.abs(s))) { i = j; rounded = true; }
+          if (!Number.isInteger(s) && (off <= 0.0005 + 1e-12 && off <= 0.005 * Math.abs(s) || off <= 1e-5 * Math.abs(s) || (Math.round(s * 1000) !== 0 && Math.abs(v - Math.round(s * 1000) / 1000) < 1e-9))) { i = j; rounded = true; } // the stated rule: 3 decimal places
         }
         if (i >= 0) { found[i] = true; return; }
         if (matchValue(v, extra, 1e-6) >= 0) { extraHit.push(v); return; }

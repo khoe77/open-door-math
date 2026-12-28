@@ -1,5 +1,46 @@
 # Changes
 
+## Round 3: December 28, 2026
+
+Practice path, more worked steps and ease of use. The videos (17 to 20) are not in this round: they wait for a decision.
+
+### Teaching and practice
+
+- **28. Worked steps for typed problems.** Most exponential and log equations a student types now get the same steps, hints and condition check as the practice types: common bases (`3^(2x-1) = 27`, `9^(x-1) = 27^x`), a power with numbers around it (`3*2^x + 5 = 53`), logs of both sides (`e^x = 2^(x+1)`), quadratics in disguise in any arrangement and with base 2 (`e^(2x) - 7e^x + 12 = 0`, `4^x - 6*2^x + 8 = 0`), a log with a coefficient (`2log(x) = 4`), log equals log, and sums and differences of logs with any linear insides (`log_2(x+1) + log_2(x-1) = 3`), including ones that need the quadratic formula. Every step is run through Check my work before it is shown; if any step would not pass, the site shows no steps rather than a wrong one.
+- **30. More variety.** Each of the six types now has well over 100 different problems (it was 12 for "combine a sum"). The home page says "Practice as much as you want" instead of "Unlimited problems". A "needs logs" problem no longer uses bases that are powers of one number, such as 8 and 4.
+- **31. A practice path.** Easy, Medium and Exam levels for the six equation types; Exam uses the harder forms above. "Review next" picks a type from what the student did: a type where they opened the full solution, then one where they used a hint, then one not tried yet. A type is "solid" after three in a row on their own. Mixed review gives six problems (four equation types, two stories) with the type hidden until each is done, then a summary. Worksheets and their answer keys keep the level.
+- **32. Logs from the start.** New refreshers: "What is a log?", "Log rules", "Where a log exists" and "Logs on your calculator", with a graph of 2^x and log_2(x). The home page links to "What is a log?", and the method hint links to the refresher that fits.
+- **33. More quick checks.** Every refresher has five to seven questions, one at a time, with "Another question". Answers are checked by value, so `x = -2`, `-2`, `sí` and `u²` all work. A right answer shows why; a second wrong try shows the answer and why.
+- **34. Which unit.** The home page says "Covers now: Unit 7, exponential and logarithmic equations (OpenStax 4.1, 4.6, 4.7). Other MATH&141 units are not here yet." The page description and app description say the same.
+
+### Ease of use
+
+- **37.** On a phone, practice comes first (the first type is now on the first screen, at about 720 pixels instead of 1,070), the math keys fold away until asked for, and the hint ladder sits above the graph.
+- **38.** Each line can be edited or deleted, and "Undo last line" removes the last one. The lines after it are checked again.
+- **39.** The math keys have number keys, a decimal point and ×.
+- **40.** Fractions are stacked as in the textbook. Inside an exponent, such as `(1/2)^(t/6)`, a slash is kept because it is easier to read.
+- **41.** Mistake Museum exhibits are numbered 1 to 4 for this unit.
+- **42.** A damaged or cut-off worksheet or answer-key link shows a clear message instead of a blank page.
+
+### Found and fixed in the review of this round
+
+- `3*2^x = 48` was read as `32^x = 48`.
+- A correctly rounded small answer, such as `x = 0.067` for 1/15, was called "rounded too early". The stated rule (3 decimal places) is now followed.
+- Long lines in worked steps could widen the page on a narrow phone; they now scroll inside their step.
+- "Combine a sum" problems with `x + c` inside now name the signs correctly in their mistake messages.
+
+### Tests
+
+- `node test/run.js`: 4,066 checks, 0 failures. New checks cover every item above: 23 typed problems step by step, 100+ different problems per type, every level of every type, the practice path, every refresher question, stacked fractions and damaged links.
+- `node test/ui.js` (new, needs Playwright): 55 browser checks at phone width, including edit and delete, number keys, mixed review, and no overflow or missing text at 320 pixels in English, Español and Both.
+- Also checked by hand in a browser: offline use after the first visit (new files are in the offline copy, version odm-v4), and an automatic accessibility scan (axe) with no violations other than the keypad keys, whose spoken names ("power", "square root") differ from the symbols on them on purpose (item 49).
+
+### Still open
+
+- **11.** The Spanish, including the new text from this round, needs review by a fluent math colleague.
+- **17 to 20.** Videos: waiting for a decision.
+- Round 4: 51 ("New version ready" message) and 52 (student trial plan), then the next unit.
+
 ## Round 2: December 27, 2026
 
 ### Graphs and pictures (drawn in the browser, so they work offline)
