@@ -23,6 +23,7 @@ six equation types from the Exam 3 review, four local story problems, the Mistak
 | `js/problems.js` | Problem generators with steps, hints and checks (EN/ES) |
 | `js/checker.js` | Check my work: judges each line, names mistakes |
 | `js/content.js` | Mistake Museum, refreshers, screen text (EN/ES) |
+| `js/graphs.js` | Graphs and pictures, drawn as SVG |
 | `js/app.js` | Screens and interaction |
 | `sw.js`, `manifest.json` | Offline support and install as an app |
 | `test/run.js` | `node test/run.js` checks 400 generated problems and every example from the review |

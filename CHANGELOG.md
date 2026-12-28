@@ -1,5 +1,45 @@
 # Changes
 
+## Round 2: December 27, 2026
+
+### Graphs and pictures (drawn in the browser, so they work offline)
+
+- **12.** Every equation has a graph of both sides, with a slider. Before the student finishes it asks for an estimate; afterwards it marks the solution. When the numbers are too large or small to draw, it graphs ln(left) - ln(right).
+- **13.** Regions where a log does not exist are shaded, and the impostor answer is shown inside them.
+- **14.** e^x is drawn above a negative height it never reaches.
+- **15.** Pictures for all four stories, and for the Mistake Museum and two refreshers.
+- **16.** Worked solutions play one line at a time, with the changed part highlighted, and can be paused.
+
+### Teaching quality
+
+- **21.** The full solution opens after one correct line, two different tries, or two hints.
+- **22.** "The next step" follows the student's last correct line, including lines in u and rearranged lines.
+- **23.** A bare right answer asks for one line of work, or the student can skip to the solution card.
+- **24.** The answer box shows a neutral example.
+- **25.** Common mistakes are named, such as multiplying the base by the exponent, dropping a log, switched factor signs, or one wrong sign.
+- **26.** The rounding rule is stated. 2.73 for 2.727 is called correctly rounded but short, not an error.
+
+### Accessibility
+
+- **44.** Focus stays on the hint button, and moves to the solution when it opens. Feedback is announced.
+- **45.** Focus outlines, input borders, tags and marks meet contrast rules in light and dark.
+- **46.** Every page has a main heading and its own tab title.
+- **47.** Spoken math says where a group starts, and powers inside sentences are read as powers.
+- **48, 49.** The words setting and the keypad keys have clear names in both languages.
+
+### Found and fixed in the review of this round
+
+Slider line covering answer labels, parabolas cut off, clipped dollar labels, step highlights that marked only brackets, "5 to the 4" read as "54", hyphens used as minus signs, one low-contrast menu label.
+
+### Also fixed
+
+- **35.** No more `-1x` or "4 ≈ 4".
+
+### Still open
+
+- **11.** The Spanish, including new text from this round, needs review by a fluent math colleague.
+- Round 3: videos (17 to 20), more worked types and a practice path (28 to 34), ease of use (37 to 42), then 51 and 52.
+
 ## Round 1: December 27, 2026
 
 Fixes from the full review of December 27, 2026. Numbers match the review list.
