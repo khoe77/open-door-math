@@ -284,3 +284,10 @@ h1 .es2::before, h2 .es2::before, h3 .es2::before, p > .es2::before, .t-name .es
 /* long lines scroll inside their step instead of widening the page */
 .steps, .lines { grid-template-columns: minmax(0, 1fr); }
 .steps li, .lines li { min-width: 0; }
+/* wide screens: the number keys sit in a 3 by 4 block like a calculator, with the math keys beside them */
+@media (min-width: 641px) {
+  .keys { flex-direction: row; align-items: stretch; }
+  .pad.nums { grid-template-columns: repeat(3, 1fr); flex: 0 0 36%; }
+  .pad.ops { grid-template-columns: repeat(5, 1fr); grid-auto-flow: row dense; flex: 1 1 auto; }
+  .pad.ops [data-act="back"] { grid-column: span 1; }
+}

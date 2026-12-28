@@ -23,6 +23,7 @@
     for (var d = 2; d <= 100; d++) {
       if (Math.abs(v * d - Math.round(v * d)) < 1e-9) { var n = Math.round(v * d), g = gcd(n, d); return (n / g) + '/' + (d / g); }
     }
+    if (Math.abs(v) < 1 && isInt(1 / v) && Math.abs(1 / v) <= 1e6) return (v < 0 ? '-' : '') + '1/' + Math.abs(Math.round(1 / v)); // like 1/625
     return null;
   }
   function grp(s) { return /\s[+-]\s|\//.test(s) || s[0] === '-' ? '(' + s + ')' : s; }
@@ -66,7 +67,7 @@
   }
   function classify(t, V) {
     var n = t.n, coef = t.sign;
-    if (!E.hasVar(n)) { var v = E.evaluate(n, 0); return isFinite(v) ? { kind: 'const', v: coef * v, side: t.side } : null; }
+    if (!E.hasVar(n)) { var v = E.evaluate(n, 0); return isFinite(v) ? { kind: 'const', v: coef * v, side: t.side, n: n, sign: coef } : null; }
     var factors = [], core = null;
     (function split(m) {
       m = strip(m);
@@ -87,9 +88,9 @@
       if (base.k === 'pow' && !E.hasVar(base.a) && !E.hasVar(ex)) { ex = { k: 'mul', a: base.b, b: ex }; base = strip(base.a); } // (e^x)^2
       if (E.hasVar(base)) return null;
       var B = base.k === 'const' && base.v === 'e' ? 'e' : E.evaluate(base, 0);
-      if (B !== 'e' && (!isInt(B) || B < 2)) return null;
+      if (B !== 'e' && !(isInt(B) ? B >= 2 : B > 0 && B !== 1 && short(B) != null && B < 100)) return null;
       var l = linear(ex, V); if (!l) return null;
-      return { kind: 'exp', coef: coef, B: B === 'e' ? 'e' : Math.round(B), lin: l, side: t.side };
+      return { kind: 'exp', coef: coef, B: B === 'e' ? 'e' : (isInt(B) ? Math.round(B) : short(B)), lin: l, side: t.side };
     }
     if (core.k === 'fn' && (core.f === 'ln' || core.f === 'log' || core.f === 'exp')) {
       var l2 = linear(core.a, V); if (!l2) return null;
@@ -184,7 +185,7 @@
     if (Qs == null) { if (ex.B === 'e' && n != null) Qs = 'e^' + grp(String(n)); else return null; }
     if (C !== 1) steps.push(S(P + ' = ' + Qs, 'Divide both sides by ' + C + '.', 'Divide ambos lados entre ' + C + '.'));
     var cur, type, l = ex.lin;
-    if (n == null && ex.B !== 'e') { // a common base, like 4^x = 8 with base 2
+    if (n == null && ex.B !== 'e' && isInt(ex.B)) { // a common base, like 4^x = 8 with base 2
       for (var p = 2; p < ex.B && !Qp; p++) { var i = intLog(ex.B, p), j = intLog(Q, p); if (i && j != null) Qp = [p, i, j]; }
     }
     if (n != null) {
@@ -232,7 +233,7 @@
     if (a.side === b.side || a.coef !== 1 || b.coef !== 1 || c.consts.length) return null;
     if (a.side === 'R') { var t = a; a = b; b = t; }
     var steps = [], base = null;
-    if (a.B !== 'e' && b.B !== 'e') for (var p = 2; p <= Math.min(a.B, b.B) && !base; p++) { var i = intLog(a.B, p), j = intLog(b.B, p); if (i && j) base = [p, i, j]; }
+    if (a.B !== 'e' && b.B !== 'e' && isInt(a.B) && isInt(b.B)) for (var p = 2; p <= Math.min(a.B, b.B) && !base; p++) { var i = intLog(a.B, p), j = intLog(b.B, p); if (i && j) base = [p, i, j]; }
     if (a.B === 'e' && b.B === 'e') base = ['e', 1, 1];
     if (base) {
       var pp = base[0], m1 = { a: base[1] * a.lin.a, c: base[1] * a.lin.c }, m2 = { a: base[2] * b.lin.a, c: base[2] * b.lin.c };
@@ -273,8 +274,14 @@
     steps.push(S(join([term(A.a, true, a.B), term(-Bl.a, true, b.B)]) + ' = ' + rhs, gather(V).en, gather(V).es));
     var inner = join([term(A.a, false, a.B), term(-Bl.a, false, b.B)]);
     steps.push(S(V + '(' + inner + ') = ' + rhs, 'Factor out ' + V + '.', 'Factoriza la ' + V + '.'));
-    var exact = V + ' = ' + (/\s[+-]\s/.test(rhs) || rhs[0] === '-' ? '(' + rhs + ')' : rhs) + '/(' + inner + ')';
-    steps.push(S(exact, 'Divide. This is the exact answer.', 'Divide. Esta es la respuesta exacta.'));
+    var exact;
+    if (rhs === '0') {
+      sol = 0; exact = V + ' = 0';
+      steps.push(S(exact, 'Divide both sides by (' + inner + '), which is not 0. Zero divided by any other number is 0.', 'Divide ambos lados entre (' + inner + '), que no es 0. Cero entre cualquier otro número es 0.'));
+    } else {
+      exact = V + ' = ' + (/\s[+-]\s/.test(rhs) || rhs[0] === '-' ? '(' + rhs + ')' : rhs) + '/(' + inner + ')';
+      steps.push(S(exact, 'Divide. This is the exact answer.', 'Divide. Esta es la respuesta exacta.'));
+    }
     decimal(V, sol, steps);
     return { type: 't2', steps: steps, solutions: [sol], extraneous: [], exact: exact, approx: approxOf(sol), check: TXT.t2.check(), refreshers: ['calculator', 'exponents'], exhibits: [14], useGap: true };
   }
@@ -377,6 +384,24 @@
       refreshers: ['logs', 'domain'], exhibits: [13], txt: 't4eq' };
   }
 
+  // log_b(ax + c) = log_b(N), where N is a number
+  function logEqualNum(c, V) {
+    var g = c.logs[0], k = c.consts[0], n = strip(k.n);
+    if (c.consts.length !== 1 || g.side === k.side || g.coef !== 1 || k.sign !== 1 || n.k !== 'fn' || (n.f !== 'ln' && n.f !== 'log')) return null;
+    var b = n.f === 'ln' ? 'e' : (n.base == null ? 10 : n.base);
+    if (b !== g.b) return null;
+    var N = E.evaluate(n.a, {}), Ns = fmt(N);
+    if (!(N > 0) || Ns == null || Ns.indexOf('/') >= 0) return null;
+    var steps = [S(linStr(g.lin, V) + ' = ' + Ns, 'Same base on both sides, so the insides must be equal.', 'Misma base en ambos lados, así que lo de adentro debe ser igual.')];
+    var cur = solveLin(g.lin, num(N), V, steps);
+    if (!cur || !cur.num) return null;
+    decimal(V, cur.v, steps);
+    var exact = V + ' = ' + cur.s;
+    return { type: 't4', title: T('Log equals log', 'Logaritmo igual a logaritmo'), steps: steps, solutions: [cur.v], extraneous: [], exact: exact, approx: approxOf(cur.v),
+      check: T('The inside must be positive. At ' + exact + ', ' + linStr(g.lin, V) + ' = ' + Ns + ', which is positive, so the answer works.', 'Lo de adentro debe ser positivo. En ' + exact + ', ' + linStr(g.lin, V) + ' = ' + Ns + ', que es positivo, así que la respuesta funciona.'),
+      refreshers: ['logs', 'domain'], exhibits: [13], txt: 't4eq' };
+  }
+
   // log_b(L1) +/- log_b(L2) = K
   function logTwo(c, V) {
     var a = c.logs[0], b = c.logs[1];
@@ -475,7 +500,7 @@
     if (c.exps.length === 1) return expOne(c, V);
     if (c.exps.length === 2 && !c.consts.length && c.exps[0].side !== c.exps[1].side) return expTwo(c, V);
     if (c.exps.length >= 2) return expQuad(c, V);
-    if (c.logs.length === 1) return logOne(c, V);
+    if (c.logs.length === 1) return logEqualNum(c, V) || logOne(c, V);
     if (c.logs.length === 2) return c.logs[0].side !== c.logs[1].side ? logEqual(c, V) : logTwo(c, V);
     return null;
   }

@@ -1,5 +1,17 @@
 # Changes
 
+## Fixes after Round 3: December 28, 2026
+
+1. **Answers of x = 0 are found.** `e^x = 1`, `3^x = 5^(2x)` and `2^(2x) + 3*2^x - 4 = 0` said "no solution". The solver treated the tiny grid points near 0 as zeros too, so the real root looked like a flat stretch of the curve. Now 0 is tested on its own. `3^x = 5^(2x)` ends with "x = 0" instead of "x = 0/(ln 3 - 2ln 5)".
+2. **Log bases are subscripts everywhere,** including letter bases in the rules (log<sub>b</sub> M = k, the product, quotient and power rules, change of base). Read aloud says "log base b of M". A student who types `log_b` is still read the same way as before.
+3. **log(x) = log<sub>10</sub>(x)** shows the 10. A base that is written out is always shown.
+4. **Refresher notes and graph legends show math:** 2<sup>3</sup> = 8 and log<sub>2</sub>(x), not `2^3` and `log_2(x)`.
+5. **More worked steps:** growth and decay with a decimal base (`100(1.05)^t = 200`, `500(0.8)^t = 200`), a log equal to the log of a number (`ln(3x) = ln(12)`, `log(2x + 1) = log(9)`), and powers equal to unit fractions (`5^(-2x) = 1/625`).
+6. **The number keys are arranged like a calculator on wide screens** (7 8 9 on top, 0 at the bottom), with the math keys beside them. Phones keep the compact layout.
+7. **Random typed problems are tested** against answers worked out separately in the test: 306 problems (6 fixed ones, then 300 random ones from nine families), including x = 0, negative and fractional answers. Any seed can be tried with `ODM_SEED=5 node test/run.js`. This test found one wrong answer, now fixed: `2^x + 6 = 8` was read as `2^(x + 6) = 8` and answered x = -3. A practice problem made from typed text must now have exactly the answers of what was typed.
+
+Tests: `node test/run.js` 4,739 checks and `node test/ui.js` 64 browser checks, 0 failures. The offline copy is now version odm-v5, so returning students get these fixes.
+
 ## Round 3: December 28, 2026
 
 Practice path, more worked steps and ease of use. The videos (17 to 20) are not in this round: they wait for a decision.
