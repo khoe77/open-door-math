@@ -1,7 +1,7 @@
 // Node test: load engine, problems, checker as browser globals.
 globalThis.ODM = {};
 require('../js/engine.js'); globalThis.ODM.engine = require('../js/engine.js');
-require('../js/problems.js'); require('../js/checker.js');
+require("../js/problems.js"); require("../js/checker.js"); require("../js/typed.js");
 const E = ODM.engine, P = ODM.problems, C = ODM.checker;
 let fails = 0, n = 0;
 function fail(msg, p) { fails++; if (fails < 25) console.log('FAIL', msg, p && (p.prompt || p.type)); }
@@ -52,9 +52,11 @@ m.push(['t3 identity', C.check(p3, 'x = x').status === 'identity']);
 const a1 = P.make('a1');
 m.push(['a1 simple interest', C.check(a1, String(a1.wrongs[0].value)).exhibit === 15]);
 m.push(['a1 money with $ and commas', C.check(a1, 'A = $' + ODM.problems.money(a1.answer)).status === 'done']);
-const gen = P.fromText('2^x + 3 = 11');
-m.push(['generic solve', gen.type === 'generic' && gen.solutions.length === 1 && E.close(gen.solutions[0], 3)]);
-m.push(['generic check line', C.check(gen, '2^x = 8').status === 'correct']);
+const gen = P.fromText('2^x + x = 5');
+m.push(['generic solve', gen.type === 'generic' && gen.solutions.length === 1 && E.close(gen.solutions[0], 1.7156, 1e-4)]);
+const own1 = P.fromText('2^x + 3 = 11');
+m.push(['typed with steps', own1.type === 't1' && own1.steps.length === 3 && E.close(own1.solutions[0], 3)]);
+m.push(['typed check line', C.check(own1, '2^x = 8').status === 'correct']);
 m.push(['typed spaces', P.fromText('log_3 (x) + log_3(x - 8) = 2').type === 't6']);
 m.push(['typed ln', P.fromText('ln(x+2)=3').type === 't4']);
 m.push(['typed e quadratic', P.fromText('e^(2x) - 5e^x = 24').type === 't3']);
@@ -73,7 +75,10 @@ function lines(item, prompt, list) { // each accepted line becomes history for t
 }
 lines(1, 'e^(2x) - 5e^x = 24', [['u = e^x', 'correct'], ['u^2 - 5u - 24 = 0', 'correct'], ['u^2 - 5u + 24 = 0', 'wrong'], ['(u-8)(u+3) = 0', 'correct'], ['u = 8 or u = -3', 'correct'], ['u = 5', 'wrong'], ['e^x = 8', 'correct'], ['x = ln 8', 'done']]);
 lines(1, 'e^(2x) - 5e^x = 24', [['u^2 - 5u - 24 = 0', 'correct'], ['u^2 = 64', 'extra']]);
-lines(1, 'e^(2x) - 7e^x + 12 = 0', [['w^2 - 7w + 12 = 0', 'parse'], ['w = e^x', 'correct'], ['w^2 - 7w + 12 = 0', 'correct'], ['w = 3', 'extra'], ['w = 3 or w = 4', 'correct'], ['x = ln 3', 'extra'], ['x = ln 3 or x = ln 4', 'done']]);
+lines(1, 'e^(2x) - 7e^x + 12 = 0', [['w = e^x', 'correct'], ['w^2 - 7w + 12 = 0', 'correct'], ['w = 3', 'extra'], ['w = 3 or w = 4', 'correct'], ['x = ln 3', 'extra'], ['x = ln 3 or x = ln 4', 'done']]);
+// Round 3: that problem now has worked steps and a hint naming the substitution, so a new letter is read as it.
+// Without a hint, a new letter must still be defined first.
+lines(1, 'e^(2x) - 6e^x + 7 = 0', [['w^2 - 6w + 7 = 0', 'parse'], ['w = e^x', 'correct'], ['w^2 - 6w + 7 = 0', 'correct']]);
 expect(2, P.fromText('4^x = 2^(x+3)').solutions, 3);
 expect(2, P.fromText('3^(2x) = 9^x').error, 'identity');
 lines(2, '4^x = 2^(x+3)', [['2^(2x) = 2^(x+3)', 'correct'], ['2x = x + 3', 'correct'], ['x = 3', 'done']]);
@@ -132,6 +137,77 @@ for (const id of ['t1', 't2', 't3', 't4', 't5', 't6']) for (let i = 0; i < 4; i+
 const kit = { esc: String, attr: String, L: (o) => typeof o === 'string' ? o : o.en, both: (o) => o.en, math: String };
 for (const t of P.TYPES) for (const d of [false, true]) { const g = ODM.graphs.forProblem(P.make(t.id), d, kit); expect(`12-15 ${t.id}`, g.includes('<svg') && !/NaN|undefined|Infinity/.test(g), true); }
 for (const id of ['12', '13', '14', '15', 'substitution', 'quadratic']) expect('graph ' + id, /NaN|undefined/.test(ODM.graphs.fixed(id, kit)) || !ODM.graphs.fixed(id, kit), false);
+
+// ---------- Round 3 ----------
+require('../js/path.js');
+const PATH = ODM.path, K = ODM.content;
+// 28: typed problems get worked steps, and every step passes Check my work
+const typed = [
+  ['3^(2x-1) = 27', 't1', [2]], ['e^(2x) - 7e^x + 12 = 0', 't3', [Math.log(3), Math.log(4)]], ['2log(x) = 4', 't4', [100]], ['log_2(x+1) + log_2(x-1) = 3', 't6', [3]],
+  ['4^x = 2^(x+3)', 't1', [3]], ['9^(x-1) = 27^x', 't1', [-2]], ['3*2^x = 48', 't1', [4]], ['2^x + 3 = 11', 't1', [3]], ['2^x = 1/8', 't1', [-3]],
+  ['5e^x = 20', 't2', [Math.log(4)]], ['7^(2x) = 30', 't2', [Math.log(30) / 14 * 7 / Math.log(7) * Math.log(7) / 7 * 7 / 2 / 1]], ['e^x = 2^(x+1)', 't2', [Math.LN2 / (1 - Math.LN2)]], ['6250 = 2500e^(0.045t)', 't2', [Math.log(2.5) / 0.045]],
+  ['4^x - 6*2^x + 8 = 0', 't3', [1, 2]], ['e^(2x) = e^x + 6', 't3', [Math.log(3)]],
+  ['ln(2x+1) = 3', 't4', [(Math.exp(3) - 1) / 2]], ['log(x) = 4.5', 't4', [Math.pow(10, 4.5)]], ['ln(x) = -20', 't4', [Math.exp(-20)]], ['3log_2(x-1) + 1 = 7', 't4', [5]], ['log(x+3) = log(2x-1)', 't4', [4]],
+  ['log_3(x+2) - log_3(x) = 2', 't5', [0.25]], ['ln(x) + ln(x+1) = ln(6)', 't6', [2]], ['log(x) + log(x+1) = 2', 't6', [(-1 + Math.sqrt(401)) / 2]]
+];
+typed[10][2] = [Math.log(30) / (2 * Math.log(7))];
+for (const [q, type, sols] of typed) {
+  const p = P.fromText(q);
+  expect(`28 [${q}] type`, p.type, type);
+  expect(`28 [${q}] has steps`, p.steps.length > 0, true);
+  expect(`28 [${q}] answers`, p.solutions.length === sols.length && p.solutions.every((v, i) => E.close(v, sols[i], 1e-9)), true);
+  const past = []; p.steps.forEach((st, k) => { const got = C.check(p, st.math, past).status; expect(`28 [${q}] step ${k + 1} ${st.math}`, k === p.steps.length - 1 ? got === 'done' : /correct|candidates|done/.test(got), true); if (/correct|candidates/.test(got)) past.push(st.math); });
+  expect(`28 [${q}] graph`, /<svg/.test(ODM.graphs.forProblem(p, true, kit)) && !/NaN|undefined/.test(ODM.graphs.forProblem(p, true, kit)), true);
+}
+expect('28 impostor named', P.fromText('log_2(x+1) + log_2(x-1) = 3').extraneous, -3);
+expect('28 outside the unit has no steps', P.fromText('2^x + x = 5').steps.length, 0);
+// 30: more variety, and no "needs logs" problem whose bases share a power (like 8 and 4)
+P.setSeed(11);
+for (const id of ['t1', 't2', 't3', 't4', 't5', 't6']) { const seen = new Set(); for (let i = 0; i < 3000; i++) seen.add(P.make(id).prompt); expect(`30 ${id} has 100+ different problems`, seen.size >= 100, true); }
+for (let i = 0; i < 300; i++) { const p = P.make('t2', { variant: 'two' }); expect('30 t2 bases ' + p.prompt, P.fromText(p.prompt).type, 't2'); }
+expect('30 claim', K.UI.en.promises.join().includes('Unlimited') || K.UI.es.promises.join().includes('ilimitados'), false);
+// 31: levels; every step of every level checks
+for (const id of ['t1', 't2', 't3', 't4', 't5', 't6']) for (const level of P.LEVELS) for (let i = 0; i < (level === 'exam' ? 12 : 25); i++) {
+  const p = P.make(id, { level }); expect(`31 ${id} ${level} type`, p.type, id); expect(`31 ${id} ${level} level`, p.level, level);
+  const past = []; p.steps.forEach((st, k) => { const got = C.check(p, st.math, past).status; expect(`31 ${id} ${level} ${p.prompt} step ${k + 1}`, k === p.steps.length - 1 ? got === 'done' : /correct|candidates|done/.test(got), true); if (/correct|candidates/.test(got)) past.push(st.math); });
+}
+P.setSeed(3); const easy = P.make('t1', { level: 'easy' }); expect('31 easy is one step', /^\d\^x = \d+$/.test(easy.prompt), true);
+// 31: the practice path
+let pr = PATH.migrate({ t1: 3, t2: 'junk' });
+expect('31 old counts kept', pr.t1.own, 3); expect('31 junk dropped', pr.t2, undefined);
+expect('31 new type first', JSON.stringify(PATH.nextUp(pr, ['t1', 't2'])), JSON.stringify({ id: 't2', reason: 'new' }));
+PATH.record(pr, 't2', 'own'); PATH.record(pr, 't1', 'shown');
+expect('31 after the full solution, review that type', PATH.nextUp(pr, ['t1', 't2']).id + ' ' + PATH.nextUp(pr, ['t1', 't2']).reason, 't1 shown');
+for (const o of ['own', 'own', 'own']) PATH.record(pr, 't1', o);
+expect('31 three on your own is solid', PATH.status(pr.t1), 'solid');
+PATH.record(pr, 't2', 'hint'); expect('31 a hint brings it back', PATH.nextUp(pr, ['t1', 't2']).reason, 'hint');
+for (let i = 0; i < 3; i++) PATH.record(pr, 't2', 'own'); expect('31 all solid: mix', PATH.nextUp(pr, ['t1', 't2']).reason, 'mixed');
+for (let i = 0; i < 50; i++) { const set = PATH.mixedSet(pr); expect('31 mixed set', set.length === 6 && new Set(set).size === 6 && set.filter(x => x[0] === 't').length === 4, true); }
+// 32, 33: log refreshers, several quick checks each
+for (const id of ['logs', 'logrules', 'domain', 'calculator']) expect('32 refresher ' + id, !!K.REFRESHERS[id], true);
+for (const [id, rf] of Object.entries(K.REFRESHERS)) {
+  expect(`33 ${id} has 5+ questions`, rf.quiz.length >= 5, true);
+  rf.quiz.forEach((q, i) => { expect(`33 ${id} ${i} answer accepted`, K.checkQuiz(q, q.answer), true); expect(`33 ${id} ${i} wrong refused`, K.checkQuiz(q, /^(yes|no)$/.test(q.answer) ? (q.answer === 'yes' ? 'no' : 'yes') : '12345'), false); expect(`33 ${id} ${i} why`, !!(q.why.en && q.why.es), true); });
+  for (const line of rf.rules) expect(`32 ${id} rule shows`, typeof line, 'string');
+}
+expect('33 "x = -2" accepted', K.checkQuiz(K.REFRESHERS.logs.quiz[2], 'x = -2'), true);
+expect('33 "sí" accepted', K.checkQuiz(K.REFRESHERS.domain.quiz[3], 'sí'), true);
+expect('33 rounding to 3 places', K.checkQuiz(K.REFRESHERS.calculator.quiz[0], '2.73'), false);
+for (const id of ['logs', 'domain']) expect('32 picture ' + id, /<svg/.test(ODM.graphs.fixed(id, kit)) && !/NaN|undefined/.test(ODM.graphs.fixed(id, kit)), true);
+// 34: say which unit is covered
+expect('34 unit named', K.UI.en.unitNow.includes('Unit 7') && K.UI.es.unitNow.includes('Unidad 7'), true);
+// 40: fractions stack as in the textbook (but not inside an exponent)
+expect('40 stacked', E.lineHTML('x/(x - 2) = 8').startsWith('<span class="frac"><span class="fn"><i>x</i></span><span class="fd"><i>x</i> − 2</span></span>'), true);
+expect('40 slash in exponent', E.lineHTML('A = 400(1/2)^(t/6)').includes('<sup><i>t</i>/6</sup>'), true);
+// 42: a damaged worksheet or answer-key link is caught
+expect('42 good link', JSON.stringify(P.sheetLink('t3', '12345', 'exam')), JSON.stringify({ type: 't3', seed: 12345, level: 'exam' }));
+for (const bad of [['t9', '5'], ['t3', 'abc'], ['t3', ''], ['t3', undefined], ['t3', '0'], ['t3', '5', 'hard'], ['', '5']]) expect('42 bad link ' + bad.join('/'), P.sheetLink(...bad), null);
+P.setSeed(99); const ws1 = [1, 2, 3].map(() => P.make('t6', { level: 'exam' }).prompt).join(); P.setSeed(99); const ws2 = [1, 2, 3].map(() => P.make('t6', { level: 'exam' }).prompt).join();
+expect('42 exam worksheet key matches', ws1, ws2);
+// the stated rounding rule: 3 decimal places is right, even for a small answer
+expect('26 small answer to 3 places', C.check(P.make('t5', { bk: [4, 2], c: 1, flip: true }), 'x = 0.067').status, 'done');
+expect('same words in both languages, round 3', Object.keys(K.UI.en).sort().join(), Object.keys(K.UI.es).sort().join());
+
 P.setSeed(null);
 console.log(r + ' review checks');
 console.log(`${n} generated problems, ${m.length} mistake checks, ${fails} failures`);

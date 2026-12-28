@@ -42,6 +42,8 @@
   // T1: common base.  5^x = 625,  2^(x+1) = 32,  4^x = 8
   function t1(o) {
     o = o || {};
+    if (o.level === 'exam' && !o.variant) return exam('t1', examT1) || t1({});
+    if (o.level === 'easy' && !o.variant) o = { variant: 'basic', c: 0 };
     if (o.variant === 'pow' || (o.variant == null && rand() < 0.4)) {
       var pr = o.pr || pick([[2, 2, 3, 4, 8], [2, 3, 4, 8, 16], [3, 2, 3, 9, 27], [5, 2, 3, 25, 125], [3, 3, 2, 27, 9], [2, 4, 3, 16, 8], [2, 2, 5, 4, 32], [2, 3, 2, 8, 4]]);
       var p = pr[0], a = pr[1], b = pr[2], L = pr[3], R = pr[4];
@@ -60,9 +62,9 @@
         section: '4.6', refreshers: ['exponents'], exhibits: []
       };
     }
-    var base = o.base || pick([2, 3, 4, 5, 6]);
-    var n = o.n || (base <= 3 ? ri(3, 5) : ri(2, 4));
-    var c = o.c != null ? o.c : pick([0, 0, 1, 2, 3, -1, -2]);
+    var base = o.base || pick([2, 3, 4, 5, 6, 7]);
+    var n = o.n || (base <= 3 ? ri(2, 6) : ri(2, 4));
+    var c = o.c != null ? o.c : pick([0, 0, 1, 2, 3, 4, -1, -2, -3]);
     var N = Math.pow(base, n);
     var lhs = c === 0 ? base + '^x' : base + '^(x' + plusC(c) + ')';
     var expo = c === 0 ? 'x' : 'x' + plusC(c);
@@ -85,6 +87,8 @@
   // T2: needs logs.  8^(x+3) = 7^x  or  3^x = 20
   function t2(o) {
     o = o || {};
+    if (o.level === 'exam' && !o.variant) return exam('t2', examT2) || t2({});
+    if (o.level === 'easy' && !o.variant) o = { variant: 'single' };
     if (o.variant === 'single' || (o.variant == null && rand() < 0.4)) {
       var b = o.b || pick([2, 3, 5, 6, 7]);
       var N = o.N || ri(10, 60); while (!o.N && Math.abs(Math.log(N) / Math.log(b) - Math.round(Math.log(N) / Math.log(b))) < 1e-9) N++;
@@ -100,10 +104,11 @@
           S('x = ' + round(v, 3), 'Use a calculator and round to 3 decimal places at the very end.', 'Usa la calculadora y redondea a 3 decimales al final.')
         ],
         check: T('No domain limits on x here. Check: ' + b + '^' + round(v, 3) + ' ≈ ' + N + '.', 'Aquí no hay límites de dominio. Comprobación: ' + b + '^' + round(v, 3) + ' ≈ ' + N + '.'),
-        section: '4.6', refreshers: ['exponents'], exhibits: [14]
+        section: '4.6', refreshers: ['calculator', 'exponents'], exhibits: [14]
       };
     }
-    var a = o.a || ri(2, 9), bb = o.bb || ri(2, 9); while (!o.bb && bb === a) bb = ri(2, 9);
+    // bases that are powers of one number (like 8 and 4) belong to "same base", not here
+    var a = o.a || ri(2, 9), bb = o.bb || ri(2, 9); while (!o.bb && (bb === a || commonBase(a, bb))) bb = ri(2, 9);
     var c = o.c || ri(1, 4);
     var xc = '(x' + plusC(c) + ')', mc = c > 0 ? '-' + c : String(-c), pc = c > 0 ? ' + ' + c : ' - ' + (-c);
     var sol = -c * Math.log(a) / (Math.log(a) - Math.log(bb));
@@ -122,19 +127,22 @@
         S('x = ' + round(sol, 3), 'Now use a calculator, rounding only at the end.', 'Ahora usa la calculadora y redondea solo al final.')
       ],
       check: T('No domain limits on x here, so the answer stands. Keep all digits until the last step, or the rounding error grows.', 'Aquí no hay límites de dominio, así que la respuesta es válida. Guarda todos los dígitos hasta el último paso, o el error de redondeo crece.'),
-      section: '4.6', refreshers: ['exponents'], exhibits: [14]
+      section: '4.6', refreshers: ['calculator', 'exponents'], exhibits: [14]
     };
   }
 
   // T3: quadratic type.  e^(2x) - 5e^x = 24
   function t3(o) {
     o = o || {};
-    var r1 = o.r1 || ri(2, 9), r2 = o.r2 || -ri(1, 6); while (!o.r2 && r1 + r2 === 0) r2 = -ri(1, 6);
+    if (o.level === 'exam' && !o.r1) return exam('t3', examT3) || t3({});
+    var easy = o.level === 'easy';
+    var r1 = o.r1 || (easy ? ri(2, 8) : ri(2, 12)), r2 = o.r2 || -(easy ? ri(1, 4) : ri(1, 9)); while (!o.r2 && r1 + r2 === 0) r2 = -ri(1, 4);
+    var zero = o.zero != null ? o.zero : (!easy && !o.r1 && rand() < 0.4); // e^(2x) - 5e^x - 24 = 0
     var s = r1 + r2, P = -r1 * r2;
     var mid = s === 0 ? '' : (s > 0 ? ' - ' + (s === 1 ? '' : s) + 'e^x' : ' + ' + (-s === 1 ? '' : -s) + 'e^x');
     var mid0 = mid;
     return {
-      type: 't3', par: { r1: r1, r2: r2, s: s, P: P }, prompt: 'e^(2x)' + mid + ' = ' + P, solutions: [Math.log(r1)], extraneous: [], exact: 'x = ln ' + r1, approx: round(Math.log(r1), 3),
+      type: 't3', par: { r1: r1, r2: r2, s: s, P: P }, prompt: 'e^(2x)' + mid + (zero ? ' - ' + P + ' = 0' : ' = ' + P), solutions: [Math.log(r1)], extraneous: [], exact: 'x = ln ' + r1, approx: round(Math.log(r1), 3),
       nudge: T('Look at e^(2x). Can you write it using e^x?', 'Mira e^(2x). ¿Puedes escribirlo usando e^x?'),
       method: T('Substitution: e^(2x) = (e^x)^2, so let u = e^x. Solve the quadratic in u, then undo with ln.', 'Sustitución: e^(2x) = (e^x)^2, así que sea u = e^x. Resuelve la cuadrática en u y luego deshaz con ln.'),
       steps: [
@@ -154,6 +162,8 @@
   // T4: one log.  log(2x) = 4,  log_3(x + 5) = 2,  ln(x + 2) = 3
   function t4(o) {
     o = o || {};
+    if (o.level === 'exam' && !o.form) return exam('t4', examT4) || t4({});
+    if (o.level === 'easy' && !o.form) o = { form: 'b', a: 1 };
     var form = o.form || pick(['b', 'b', 'ln']);
     if (form === 'ln') {
       var c = o.c || ri(1, 6), k = o.k || ri(1, 4), sol = Math.exp(k) - c;
@@ -167,7 +177,7 @@
           S('x = ' + round(sol, 3), 'Use a calculator for the decimal.', 'Usa la calculadora para el decimal.')
         ],
         check: T('Check the domain: x' + plusC(c) + ' = e^' + k + ', which is positive, so ln is defined. x = ' + round(sol, 3) + ' works.', 'Revisa el dominio: x' + plusC(c) + ' = e^' + k + ', que es positivo, así que ln está definido. x = ' + round(sol, 3) + ' funciona.'),
-        section: '4.6', refreshers: ['exponents'], exhibits: [13, 14]
+        section: '4.6', refreshers: ['logs', 'exponents'], exhibits: [13, 14]
       };
     }
     var b = o.b || pick([10, 10, 2, 3, 5]);
@@ -189,16 +199,19 @@
       method: T('Rewrite in exponential form: log_b(M) = k means M = b^k.' + (b === 10 ? ' "log" with no base means base 10.' : ''), 'Reescribe en forma exponencial: log_b(M) = k significa M = b^k.' + (b === 10 ? ' "log" sin base significa base 10.' : '')),
       steps: steps,
       check: T('Check the domain: ' + arg + ' must be positive. At x = ' + ans + ' it equals ' + P + ', so the answer works.', 'Revisa el dominio: ' + arg + ' debe ser positivo. En x = ' + ans + ' vale ' + P + ', así que la respuesta funciona.'),
-      section: '4.6', refreshers: ['exponents'], exhibits: [13]
+      section: '4.6', refreshers: ['logs', 'exponents'], exhibits: [13]
     };
   }
 
   // T5: condense a difference.  log_2(x) - log_2(x - 1) = 3
   function t5(o) {
     o = o || {};
-    var bk = o.bk || pick([[2, 1], [2, 2], [2, 3], [2, 4], [3, 1], [3, 2], [5, 1], [10, 1], [10, 2]]);
+    if (o.level === 'exam' && !o.bk) return exam('t5', examT5) || t5({});
+    var easy = o.level === 'easy';
+    var bk = o.bk || pick(easy ? [[2, 1], [2, 2], [3, 1], [10, 1]] : [[2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [3, 1], [3, 2], [3, 3], [4, 1], [4, 2], [5, 1], [5, 2], [6, 1], [7, 1], [8, 1], [10, 1], [10, 2]]);
     var b = bk[0], k = bk[1], P = Math.pow(b, k);
-    var c = o.c || ri(1, 6);
+    var c = o.c || (easy ? ri(1, 6) : ri(1, 9));
+    if (o.flip || (o.flip == null && !easy && !o.bk && rand() < 0.35)) return t5flip(b, k, c);
     var sol = c * P / (P - 1);
     var ans = frac(c * P, P - 1);
     var L = lg(b);
@@ -216,32 +229,134 @@
         S('x = ' + ans, 'Divide both sides by -' + (P - 1) + '.', 'Divide ambos lados entre -' + (P - 1) + '.')
       ],
       check: T('Both log arguments must be positive: x > 0 and x - ' + c + ' > 0. x = ' + ans + (Number.isInteger(sol) ? '' : ' ≈ ' + round(sol, 3)) + ' is bigger than ' + c + ', so it works.', 'Ambos argumentos deben ser positivos: x > 0 y x - ' + c + ' > 0. x = ' + ans + (Number.isInteger(sol) ? '' : ' ≈ ' + round(sol, 3)) + ' es mayor que ' + c + ', así que funciona.'),
-      section: '4.6', refreshers: [], exhibits: [12, 13]
+      section: '4.6', refreshers: ['logrules', 'domain'], exhibits: [12, 13]
+    };
+  }
+
+  // T5, the other way round:  log_2(x + 3) - log_2(x) = 2
+  function t5flip(b, k, c) {
+    var P = Math.pow(b, k), L = lg(b), sol = c / (P - 1), ans = frac(c, P - 1);
+    return {
+      type: 't5', par: { b: b, k: k, c: c, flip: true }, prompt: L + '(x + ' + c + ') - ' + L + '(x) = ' + k, solutions: [sol], extraneous: [], exact: 'x = ' + ans, approx: Number.isInteger(sol) ? null : round(sol, 3),
+      nudge: T('Two logs with the same base are being subtracted. Which log rule combines them?', 'Se restan dos logaritmos con la misma base. ¿Qué regla los combina?'),
+      method: T('Quotient rule: log M - log N = log(M/N). Then rewrite in exponential form and solve.', 'Regla del cociente: log M - log N = log(M/N). Luego reescribe en forma exponencial y resuelve.'),
+      steps: [
+        S(L + '((x + ' + c + ')/x) = ' + k, 'Quotient rule: a difference of logs is the log of a quotient. The first log goes on top.', 'Regla del cociente: una resta de logaritmos es el logaritmo de un cociente. El primer logaritmo va arriba.'),
+        S('(x + ' + c + ')/x = ' + P, 'Exponential form: ' + b + '^' + k + ' = ' + P + '.', 'Forma exponencial: ' + b + '^' + k + ' = ' + P + '.'),
+        S('x + ' + c + ' = ' + P + 'x', 'Multiply both sides by x.', 'Multiplica ambos lados por x.'),
+        S('x - ' + P + 'x = -' + c, 'Move the x terms to the left and the numbers to the right.', 'Pasa los términos con x a la izquierda y los números a la derecha.'),
+        S('-' + (P === 2 ? '' : P - 1) + 'x = -' + c, 'Combine like terms.', 'Combina términos semejantes.'),
+        S('x = ' + ans, 'Divide both sides by -' + (P - 1) + '.', 'Divide ambos lados entre -' + (P - 1) + '.')
+      ],
+      check: T('Both log arguments must be positive: x > 0 and x + ' + c + ' > 0. x = ' + ans + (Number.isInteger(sol) ? '' : ' ≈ ' + round(sol, 3)) + ' is positive, so it works.', 'Ambos argumentos deben ser positivos: x > 0 y x + ' + c + ' > 0. x = ' + ans + (Number.isInteger(sol) ? '' : ' ≈ ' + round(sol, 3)) + ' es positivo, así que funciona.'),
+      section: '4.6', refreshers: ['logrules', 'domain'], exhibits: [12, 13]
     };
   }
 
   // T6: condense a sum, one extraneous root.  log_3(x) + log_3(x - 8) = 2
   var T6SET = [[3, 2, 9, -1], [2, 3, 8, -1], [2, 3, 4, -2], [2, 4, 16, -1], [2, 4, 8, -2], [3, 3, 27, -1], [3, 3, 9, -3], [10, 2, 25, -4], [10, 2, 20, -5], [6, 2, 12, -3], [6, 2, 9, -4], [5, 2, 25, -1]];
+  // Every log_b(x) + log_b(x - c) = k with x(x - c) = b^k that factors: [b, k, r1, r2], r1 > 0 > r2, c = r1 + r2.
+  var T6ALL = (function () {
+    var out = [];
+    [[2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [2, 6], [2, 7], [3, 1], [3, 2], [3, 3], [3, 4], [3, 5], [4, 1], [4, 2], [4, 3], [5, 1], [5, 2], [5, 3], [6, 1], [6, 2], [6, 3], [7, 1], [7, 2], [8, 1], [8, 2], [9, 1], [9, 2], [10, 1], [10, 2], [10, 3]].forEach(function (bk) {
+      var P = Math.pow(bk[0], bk[1]);
+      for (var d = 1; d <= P; d++) if (P % d === 0 && d * d !== P && Math.abs(d - P / d) <= 60) out.push([bk[0], bk[1], d, -P / d]);
+    });
+    return out;
+  })();
+  var T6EASY = T6SET.concat(T6ALL.filter(function (q) { return Math.pow(q[0], q[1]) <= 36 && q[2] + q[3] > 0; }));
   function t6(o) {
     o = o || {};
-    var q = o.q || pick(T6SET), b = q[0], k = q[1], r1 = q[2], r2 = q[3];
-    var P = Math.pow(b, k), c = r1 + r2, L = lg(b);
-    var cx = c === 1 ? 'x' : c + 'x';
+    if (o.level === 'exam' && !o.q) return exam('t6', examT6) || t6({});
+    var q = o.q || pick(o.level === 'easy' ? T6EASY : T6ALL), b = q[0], k = q[1], r1 = q[2], r2 = q[3];
+    var P = Math.pow(b, k), c = r1 + r2, L = lg(b), ac = Math.abs(c);
+    var xc = 'x' + plusC(-c), cx = (ac === 1 ? '' : ac) + 'x';
     return {
-      type: 't6', par: { b: b, k: k, c: c, r1: r1, r2: r2 }, prompt: L + '(x) + ' + L + '(x - ' + c + ') = ' + k, solutions: [r1], extraneous: [r2], exact: 'x = ' + r1, approx: null,
+      type: 't6', par: { b: b, k: k, c: c, r1: r1, r2: r2 }, prompt: L + '(x) + ' + L + '(' + xc + ') = ' + k, solutions: [r1], extraneous: [r2], exact: 'x = ' + r1, approx: null,
       nudge: T('Two logs with the same base are being added. Which log rule combines them?', 'Se suman dos logaritmos con la misma base. ¿Qué regla los combina?'),
       method: T('Product rule: log M + log N = log(MN). Rewrite in exponential form, solve the quadratic, then check every answer in the original.', 'Regla del producto: log M + log N = log(MN). Reescribe en forma exponencial, resuelve la cuadrática y comprueba cada respuesta en la original.'),
       steps: [
-        S(L + '(x(x - ' + c + ')) = ' + k, 'Product rule: a sum of logs is the log of a product.', 'Regla del producto: una suma de logaritmos es el logaritmo de un producto.'),
-        S('x(x - ' + c + ') = ' + P, 'Exponential form: ' + b + '^' + k + ' = ' + P + '.', 'Forma exponencial: ' + b + '^' + k + ' = ' + P + '.'),
-        S('x^2 - ' + cx + ' - ' + P + ' = 0', 'Distribute and move ' + P + ' over so the quadratic equals 0.', 'Distribuye y pasa el ' + P + ' para que la cuadrática sea igual a 0.'),
-        S('(x - ' + r1 + ')(x + ' + (-r2) + ') = 0', 'Factor: find two numbers that multiply to -' + P + ' and add to -' + c + '.', 'Factoriza: busca dos números que multiplicados den -' + P + ' y sumados den -' + c + '.'),
+        S(L + '(x(' + xc + ')) = ' + k, 'Product rule: a sum of logs is the log of a product.', 'Regla del producto: una suma de logaritmos es el logaritmo de un producto.'),
+        S('x(' + xc + ') = ' + P, 'Exponential form: ' + b + '^' + k + ' = ' + P + '.', 'Forma exponencial: ' + b + '^' + k + ' = ' + P + '.'),
+        S('x^2 ' + (c > 0 ? '- ' : '+ ') + cx + ' - ' + P + ' = 0', 'Distribute and move ' + P + ' over so the quadratic equals 0.', 'Distribuye y pasa el ' + P + ' para que la cuadrática sea igual a 0.'),
+        S('(x - ' + r1 + ')(x + ' + (-r2) + ') = 0', 'Factor: find two numbers that multiply to -' + P + ' and add to ' + (-c) + '.', 'Factoriza: busca dos números que multiplicados den -' + P + ' y sumados den ' + (-c) + '.'),
         S('x = ' + r1 + ' or x = ' + r2, 'Two candidates. Now the condition check!', 'Dos candidatos. ¡Ahora la comprobación de condiciones!'),
         S('x = ' + r1, 'x = ' + r2 + ' would need ' + L + '(' + r2 + '), and you cannot take the log of a negative number. Throw it out.', 'x = ' + r2 + ' necesitaría ' + L + '(' + r2 + '), y no se puede sacar el logaritmo de un número negativo. Descártalo.')
       ],
       check: T('x = ' + r2 + ' is extraneous: it makes ' + L + '(' + r2 + ') in the original. x = ' + r1 + ' keeps both arguments positive (' + r1 + ' and ' + (r1 - c) + '), so it is the only solution.', 'x = ' + r2 + ' es extraña: produce ' + L + '(' + r2 + ') en la original. x = ' + r1 + ' mantiene ambos argumentos positivos (' + r1 + ' y ' + (r1 - c) + '), así que es la única solución.'),
-      section: '4.6', refreshers: ['quadratic'], exhibits: [12, 13]
+      section: '4.6', refreshers: ['logrules', 'domain', 'quadratic'], exhibits: [12, 13]
     };
+  }
+
+  // ---------- Exam level: harder forms, with steps written by typed.js ----------
+  function built(typeId, prompt) {
+    var p = prompt && root.ODM.typed && root.ODM.typed.build(prompt, BY_ID);
+    return p && p.type === typeId ? p : null;
+  }
+  function exam(typeId, maker) {
+    for (var i = 0; i < 80; i++) { var p = built(typeId, maker()); if (p) { p.own = false; return p; } }
+    return null;
+  }
+  function lin(a, c) { return (a === 1 ? 'x' : a + 'x') + plusC(c); }
+  function powOf(B, a, c) { return B + '^' + (a === 1 && !c ? 'x' : '(' + lin(a, c) + ')'); }
+  function examT1() {
+    var kind = ri(0, 2), p, x;
+    if (kind === 0) { // B^(ax + c) = N, with N a power of the same number
+      p = pick([2, 3, 5]); var i = p === 5 ? 1 : ri(1, 2), a = ri(2, 3), c = ri(-3, 3); x = ri(-1, 3);
+      var j = i * (a * x + c);
+      return j >= 1 && Math.pow(p, j) <= 100000 ? powOf(Math.pow(p, i), a, c) + ' = ' + Math.pow(p, j) : '';
+    }
+    if (kind === 1) { // 9^(x - 1) = 27^x
+      p = pick([2, 3]); var i1 = ri(1, 3), i2 = ri(1, 3), a1 = ri(1, 2), a2 = ri(1, 2), c1 = ri(-3, 3); x = ri(-3, 4);
+      var top = i1 * (a1 * x + c1) - i2 * a2 * x;
+      if (i1 === i2 || top % i2) return '';
+      var c2 = top / i2;
+      return Math.abs(c2) <= 6 && (c1 || c2) ? powOf(Math.pow(p, i1), a1, c1) + ' = ' + powOf(Math.pow(p, i2), a2, c2) : '';
+    }
+    var B = pick([2, 3, 4, 5]), n = B === 2 ? ri(3, 6) : ri(2, 3), C = ri(2, 5), D = pick([-7, -4, -3, 3, 5, 9]);
+    return C + '*' + B + '^x' + plusC(D) + ' = ' + (C * Math.pow(B, n) + D);
+  }
+  function examT2() {
+    var kind = ri(0, 2);
+    if (kind === 0) { var b = pick([2, 3, 5, 6, 7]); return ri(2, 6) + '*' + powOf(b, ri(1, 3), ri(-2, 2)) + plusC(pick([-5, -2, 3, 4, 10])) + ' = ' + ri(20, 90); }
+    if (kind === 1) { var A = pick([200, 500, 1000, 1500]); return A + 'e^(' + pick([0.02, 0.03, 0.04, 0.05, 0.06, 0.08]) + 'x) = ' + A * pick([1.5, 2, 2.5, 3, 4]); }
+    var a = pick([2, 3, 5, 6, 7]), bb = pick([2, 3, 5, 6, 7]);
+    return a === bb ? '' : powOf(a, ri(1, 2), ri(-3, 3)) + ' = ' + powOf(bb, ri(1, 2), ri(-3, 3));
+  }
+  function examT3() {
+    var kind = ri(0, 2), r1, r2;
+    if (kind === 0) { r1 = ri(2, 9); r2 = ri(1, 8); return r1 === r2 ? '' : 'e^(2x) - ' + (r1 + r2) + 'e^x + ' + r1 * r2 + ' = 0'; }
+    if (kind === 1) {
+      var p = pick([2, 3]); r1 = Math.pow(p, ri(1, 3)); r2 = pick([Math.pow(p, ri(0, 2)), -ri(1, 4)]);
+      var s2 = r1 + r2; if (r1 === r2 || !s2) return '';
+      var m2 = Math.abs(s2) === 1 ? '' : Math.abs(s2) + '*';
+      return (p * p) + '^x ' + (s2 > 0 ? '- ' : '+ ') + m2 + p + '^x' + plusC(r1 * r2) + ' = 0';
+    }
+    r1 = ri(2, 9); r2 = -ri(1, 6); var s = r1 + r2;
+    return s <= 0 ? '' : 'e^(2x) = ' + (s === 1 ? '' : s) + 'e^x + ' + (-r1 * r2);
+  }
+  function examT4() {
+    var kind = ri(0, 2), b = pick([2, 3, 10]);
+    if (kind === 0) { var q = b === 10 ? ri(1, 3) : ri(1, 4), k = ri(2, 4), d = pick([-3, -1, 1, 2, 5]); return k + lg(b) + '(' + lin(ri(1, 4), ri(-5, 5)) + ')' + plusC(d) + ' = ' + (k * q + d); }
+    if (kind === 1) return 'ln(' + lin(ri(2, 5), ri(-4, 6)) + ')' + plusC(pick([-2, 1, 3])) + ' = ' + ri(2, 5);
+    var A1 = ri(2, 4), A2 = ri(1, 3), x = ri(1, 9), C1 = ri(-6, 6);
+    if (A1 === A2 || A1 * x + C1 <= 0) return '';
+    return lg(b) + '(' + lin(A1, C1) + ') = ' + lg(b) + '(' + lin(A2, A1 * x + C1 - A2 * x) + ')';
+  }
+  function examT5() {
+    var bk = pick([[2, 1], [2, 2], [2, 3], [3, 1], [3, 2], [5, 1], [10, 1]]), L = lg(bk[0]), P = Math.pow(bk[0], bk[1]), kind = ri(0, 2);
+    if (kind === 0) return L + '(x + ' + ri(1, 9) + ') - ' + L + '(x - ' + ri(1, 6) + ') = ' + bk[1];
+    if (kind === 1) return P < 3 ? '' : L + '(' + ri(2, P - 1) + 'x) - ' + L + '(x - ' + ri(1, 6) + ') = ' + bk[1];
+    return L + '(x) - ' + L + '(x + ' + ri(1, 9) + ') = -1';
+  }
+  function examT6() {
+    var bk = pick([[2, 2], [2, 3], [2, 4], [3, 2], [3, 3], [5, 2], [10, 1], [10, 2]]), L = lg(bk[0]), P = Math.pow(bk[0], bk[1]);
+    if (rand() < 0.65) { // log(x + m) + log(x + n) = k
+      var ds = []; for (var d = 1; d <= P; d++) if (P % d === 0) ds.push(d);
+      var s = pick(ds), t = P / s, x = ri(-3, 6), m = s - x, n = t - x;
+      return m === n || (!m && !n) ? '' : L + '(' + lin(1, m) + ') + ' + L + '(' + lin(1, n) + ') = ' + bk[1];
+    }
+    return L + '(x) + ' + L + '(x + ' + ri(1, 5) + ') = ' + bk[1];
   }
 
   // ---------- Local stories (4.1 and 4.7) ----------
@@ -378,9 +493,12 @@
     { id: 'a4', gen: a4, en: 'Coffee cooling down', es: 'Un café que se enfría', example: "Newton's cooling", exEs: 'enfriamiento de Newton' }
   ];
 
+  var BY_ID = {}; TYPES.forEach(function (t) { BY_ID[t.id] = t; });
+  var LEVELS = ['easy', 'medium', 'exam'];
   function make(typeId, opts) {
     var t = TYPES.filter(function (x) { return x.id === typeId; })[0];
     var p = t.gen(opts);
+    p.level = (opts && opts.level) || 'medium';
     p.kind = p.kind || 'equation';
     p.varName = p.varName || 'x';
     p.title = { en: t.en, es: t.es };
@@ -420,7 +538,7 @@
     if (letters.length > 1) return { error: 'manyLetters' };
     if (E.isIdentity(parsed)) return { error: 'identity' };
     var s = String(text).toLowerCase().replace(/\s+/g, '').replace(/[\u2212\u2013]/g, '-')
-      .replace(/log_\{?(\d+)\}?/g, 'log$1').replace(/log10\(/g, 'log(').replace(/\*/g, '');
+      .replace(/log_\{?(\d+)\}?/g, 'log$1').replace(/log10\(/g, 'log(').replace(/(\d)\*(?=[a-z(])/g, '$1');
     var m, p = null;
     if ((m = s.match(/^(\d+)\^\(?x([+-]\d+)?\)?=(\d+)$/))) {
       var base = +m[1], c = m[2] ? +m[2] : 0, N = +m[3], n = isPow(N, base);
@@ -428,7 +546,7 @@
       else if (c === 0 && commonBase(base, N)) p = make('t1', { variant: 'pow', pr: commonBase(base, N) });
       else if (c === 0 && base >= 2) p = make('t2', { variant: 'single', b: base, N: N });
     } else if ((m = s.match(/^(\d+)\^\(x([+-]\d+)\)=(\d+)\^x$/))) {
-      if (+m[1] !== +m[3] && +m[1] >= 2 && +m[3] >= 2) p = make('t2', { variant: 'two', a: +m[1], c: +m[2], bb: +m[3] });
+      if (+m[1] !== +m[3] && +m[1] >= 2 && +m[3] >= 2 && !commonBase(+m[1], +m[3])) p = make('t2', { variant: 'two', a: +m[1], c: +m[2], bb: +m[3] });
     } else if ((m = s.match(/^e\^\(?2x\)?([+-]\d*)e\^x=(\d+)$/))) {
       var mm = m[1] === '-' ? -1 : (m[1] === '+' ? 1 : +m[1]), P = +m[2];
       var sq = intSqrt(mm * mm + 4 * P);
@@ -450,6 +568,9 @@
       }
     }
     if (p) { p.own = true; return p; }
+    // Other exponential and log equations get worked steps written for them (see typed.js).
+    var built = root.ODM.typed && root.ODM.typed.build(text, BY_ID);
+    if (built) { built.link = LINKS[built.section]; return built; }
     // Anything else: Check my work still works, using numeric solutions.
     var sols = E.solve(parsed);
     // Values the algebra can produce but the original cannot take, such as the log of a negative number.
@@ -465,7 +586,14 @@
     };
   }
 
-  var api = { TYPES: TYPES, make: make, setSeed: setSeed, fromText: fromText, LINKS: LINKS, money: money };
+  // A worksheet link: #worksheet/<type>/<seed>/<level>. null if any part is missing or wrong.
+  function sheetLink(type, seed, level) {
+    if (!BY_ID[type] || !/^\d{1,7}$/.test(String(seed == null ? '' : seed)) || +seed < 1) return null;
+    if (level != null && level !== '' && LEVELS.indexOf(level) < 0) return null;
+    return { type: type, seed: +seed, level: level || 'medium' };
+  }
+
+  var api = { TYPES: TYPES, LEVELS: LEVELS, make: make, setSeed: setSeed, fromText: fromText, sheetLink: sheetLink, LINKS: LINKS, money: money };
   root.ODM = root.ODM || {};
   root.ODM.problems = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -283,30 +283,32 @@
       default: return 4;
     }
   }
-  function toHTML(n) {
-    function wrap(child, min) { var h = toHTML(child); return prec(child) < min ? '(' + h + ')' : h; }
+  // Fractions are stacked as in the textbook, except inside an exponent, where a slash is easier to read.
+  function toHTML(n, inSup) {
+    function wrap(child, min) { var h = toHTML(child, inSup); return prec(child) < min ? '(' + h + ')' : h; }
+    function bare(m) { while (m.k === 'paren') m = m.a; return toHTML(m, inSup); }
     switch (n.k) {
       case 'num': return fmtNum(n.v, n.text);
       case 'var': return '<i>' + n.v + '</i>';
       case 'const': return n.v === 'e' ? '<i>e</i>' : '\u03c0';
-      case 'paren': return '(' + toHTML(n.a) + ')';
+      case 'paren': return n.a.k === 'div' && !inSup ? toHTML(n.a) : '(' + toHTML(n.a, inSup) + ')';
       case 'neg': return '\u2212' + wrap(n.a, 2.5);
-      case 'add': return toHTML(n.a) + ' + ' + toHTML(n.b);
-      case 'sub': return toHTML(n.a) + ' \u2212 ' + wrap(n.b, 2);
+      case 'add': return toHTML(n.a, inSup) + ' + ' + toHTML(n.b, inSup);
+      case 'sub': return toHTML(n.a, inSup) + ' \u2212 ' + wrap(n.b, 2);
       case 'mul': {
         var l = wrap(n.a, 2), r = wrap(n.b, 2);
         var juxt = n.implicit || (n.a.k === 'num' && (n.b.k === 'var' || n.b.k === 'fn' || n.b.k === 'paren' || n.b.k === 'const' || (n.b.k === 'pow' && n.b.a.k !== 'num')));
         return juxt ? (n.b.k === 'fn' ? l + '\u2009' + r : l + r) : l + ' \u00b7 ' + r;
       }
-      case 'div': return wrap(n.a, 2) + '/' + wrap(n.b, 3);
+      case 'div': return inSup ? wrap(n.a, 2) + '/' + wrap(n.b, 3) : '<span class="frac"><span class="fn">' + bare(n.a) + '</span><span class="fd">' + bare(n.b) + '</span></span>';
       case 'pow': {
-        var b = toHTML(n.a); if (prec(n.a) <= 3 && n.a.k !== 'paren') b = '(' + b + ')';
-        var e = n.b.k === 'paren' ? toHTML(n.b.a) : toHTML(n.b);
+        var b = n.a.k === 'paren' ? '(' + toHTML(n.a.a, inSup) + ')' : toHTML(n.a, inSup); if (prec(n.a) <= 3 && n.a.k !== 'paren') b = '(' + b + ')';
+        var e = n.b.k === 'paren' ? toHTML(n.b.a, true) : toHTML(n.b, true);
         return b + '<sup>' + e + '</sup>';
       }
       case 'fn': {
         var name = n.f === 'log' ? (n.base === 10 ? 'log' : 'log<sub>' + baseText(n.base) + '</sub>') : (n.f === 'sqrt' ? '\u221a' : n.f);
-        var inner = n.a.k === 'paren' ? toHTML(n.a.a) : toHTML(n.a);
+        var inner = n.a.k === 'paren' ? toHTML(n.a.a, inSup) : toHTML(n.a, inSup);
         var simple = n.f !== 'sqrt' && (n.a.k === 'num' || n.a.k === 'var' || n.a.k === 'const');
         return simple ? name + ' ' + inner : name + '(' + inner + ')';
       }

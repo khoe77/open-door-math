@@ -1,7 +1,7 @@
 {
   "name": "Open Door Math",
   "short_name": "Open Door Math",
-  "description": "Free, unlimited precalculus help that teaches the method, not just the answer.",
+  "description": "Free help with exponential and log equations (MATH&141 Unit 7) that teaches the method, not just the answer.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
