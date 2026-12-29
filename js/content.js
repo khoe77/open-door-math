@@ -306,6 +306,8 @@
       symbolsWords: 'Show each equation in words under the symbols',
       privacyTitle: 'Your privacy', privacy: 'Nothing you type leaves this device. There is no account, no tracking and no ads. Your progress is saved only in this browser.',
       resetProgress: 'Clear my saved progress',
+      videoTitle: 'Watch it worked out', videoPlay: 'Play the video', videoMinutes: 'min', videoNote: 'The video loads only when you tap Play, to save data.', videoOffline: 'You are offline, so the video cannot play. The transcript below works without internet.', videoFailed: 'The video did not load. Try again later, or read the transcript below.', videoTranscript: 'Transcript',
+      updateReady: 'A new version of Open Door Math is ready. Your work is saved.', updateBtn: 'Refresh', updateLater: 'Later',
       offlineReady: 'Ready to work offline.', installHint: 'Tip: use your browser menu to "Add to Home Screen" and it opens like an app.',
       worksheetTitle: 'Practice worksheet', worksheetKey: 'Answer key', worksheetScan: 'Scan for the answer key',
       worksheetName: 'Name', printNow: 'Print',
@@ -397,6 +399,8 @@
       symbolsWords: 'Mostrar cada ecuación en palabras debajo de los símbolos',
       privacyTitle: 'Tu privacidad', privacy: 'Nada de lo que escribes sale de este dispositivo. No hay cuenta, ni rastreo, ni anuncios. Tu progreso se guarda solo en este navegador.',
       resetProgress: 'Borrar mi progreso guardado',
+      videoTitle: 'Míralo resuelto', videoPlay: 'Ver el video', videoMinutes: 'min', videoNote: 'El video se carga solo cuando tocas Ver, para ahorrar datos.', videoOffline: 'No tienes internet, así que el video no se puede ver. La transcripción de abajo funciona sin internet.', videoFailed: 'El video no se cargó. Intenta más tarde o lee la transcripción de abajo.', videoTranscript: 'Transcripción',
+      updateReady: 'Hay una nueva versión de Open Door Math. Tu trabajo está guardado.', updateBtn: 'Actualizar', updateLater: 'Más tarde',
       offlineReady: 'Listo para funcionar sin internet.', installHint: 'Consejo: en el menú del navegador elige "Agregar a la pantalla de inicio" y se abre como una app.',
       worksheetTitle: 'Hoja de práctica', worksheetKey: 'Respuestas', worksheetScan: 'Escanea para ver las respuestas',
       worksheetName: 'Nombre', printNow: 'Imprimir',
@@ -409,7 +413,19 @@
     }
   };
 
-  var api = { EXHIBITS: EXHIBITS, MORE_EXHIBITS: MORE_EXHIBITS, REFRESHERS: REFRESHERS, UI: UI, checkQuiz: checkQuiz };
+  // One short video per equation type (review items 17-20). None exist yet, so nothing is shown.
+  // To add one, fill in its entry, for example:
+  //   t1: { src: 'videos/t1.mp4', minutes: 2, captions: { en: 'videos/t1.en.vtt', es: 'videos/t1.es.vtt' },
+  //         transcript: { en: 'First get the power by itself...', es: 'Primero deja la potencia sola...' } }
+  // A video needs both caption files and both transcripts, or it stays hidden.
+  var VIDEOS = { t1: null, t2: null, t3: null, t4: null, t5: null, t6: null };
+  function videoFor(type) {
+    var v = VIDEOS[type];
+    if (!v || !v.src || !v.captions || !v.captions.en || !v.captions.es || !v.transcript || !v.transcript.en || !v.transcript.es) return null;
+    return v;
+  }
+
+  var api = { EXHIBITS: EXHIBITS, MORE_EXHIBITS: MORE_EXHIBITS, REFRESHERS: REFRESHERS, UI: UI, checkQuiz: checkQuiz, VIDEOS: VIDEOS, videoFor: videoFor };
   root.ODM = root.ODM || {};
   root.ODM.content = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

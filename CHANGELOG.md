@@ -1,5 +1,28 @@
 # Changes
 
+## Final round for Unit 7: December 29, 2026
+
+1. **"New version ready" (51).** When an update has downloaded, a bar says "A new version of Open Door Math is ready. Your work is saved." with **Refresh** and **Later**. The new version waits until the student taps Refresh; it no longer swaps in silently. Before reloading, the open problem, every checked line and anything typed but not yet checked are saved and put back afterwards. Updates are looked for on each visit and when the student comes back to the tab (at most once an hour). New files are fetched fresh from the network, not from the browser's own cache. The offline copy is now version odm-v7.
+2. **Exact answers are finished.** `ln(x+1) = 0` ends with x = 0: "x + 1 = e^0", then "e^0 = 1", then "x = 0". The same goes for any ln equal to 0.
+3. **More worked steps:**
+   - A power divided by a number, such as `2^x/4 = 8`: multiply both sides by 4, then use a common base.
+   - Logs on both sides with a number, such as `log(x) + 1 = log(x+9)`: get both logs on one side, then the quotient rule. The title says "Logs on both sides".
+   - Powers of the same base added or subtracted, such as `2^(x+1) - 2^x = 8` and `3^(x+2) + 3^x = 90`: split the bigger power (2^(x+1) = 2·2^x), factor, work out the parentheses, then solve.
+4. **The slider line on the "What is a log?" graph** starts at x = 5.5, between the (3, 8) and (8, 3) labels, so it covers neither. This is checked at 320, 390 and 1000 pixels wide.
+5. **A place for one short video on each equation type (17 to 20).** It stays hidden until a video exists, and a video shows only when it has both English and Spanish captions and transcripts. Nothing downloads until the student taps Play. Offline, it says so and points to the transcript, which works without internet. A video that fails to load shows a message. Videos are never stored in the offline copy. To add one, fill in its entry in `VIDEOS` in `js/content.js` and put the files in `videos/`.
+
+Fixed after review (Bryan):
+- **After "Later", the old version now stays until Refresh.** The offline copy used to save fresh files into the current version on every visit, so a new version slipped in anyway. Now a kept file is always used as it is, and the network is used only for a file that is not kept. Tested by publishing an update, tapping Later and reloading three times.
+- **Refresh in one tab no longer reloads other open tabs.** Only the tab where Refresh was tapped reloads. Another tab keeps its work, and its own Refresh saves and reloads it. Tested with two tabs holding different problems.
+- **Video messages in Both** show the English and the Spanish as two parts instead of running together.
+- **Every change to the site must change the version name in `sw.js`** (now odm-v7), or returning students never get it. `node test/run.js` checks this with `test/site-version.js`, and README.md says how.
+
+Found in the review of this round: the Play button first used the same marker as the practice buttons, so tapping it started a new problem. It now has its own marker, and the browser test checks it.
+
+Tests: `node test/run.js` 4,787 checks and `node test/ui.js` 94 browser checks, 0 failures. The browser test publishes a real new version to the service worker, checks the bar appears, taps Refresh and checks the typed line and the problem are still there.
+
+Still open, by decision: the Spanish review (11) and the student trial (52) happen after this unit is finished and before the next unit starts. The Spanish keeps its "not yet reviewed" note, and the site is not shared with students until both are done. The videos themselves (17 to 20) are not made yet.
+
 ## Fixes after Round 3: December 28, 2026
 
 1. **Answers of x = 0 are found.** `e^x = 1`, `3^x = 5^(2x)` and `2^(2x) + 3*2^x - 4 = 0` said "no solution". The solver treated the tiny grid points near 0 as zeros too, so the real root looked like a flat stretch of the curve. Now 0 is tested on its own. `3^x = 5^(2x)` ends with "x = 0" instead of "x = 0/(ln 3 - 2ln 5)".

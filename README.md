@@ -31,9 +31,19 @@ most exponential and log equations a student types in, four local story problems
 | `js/app.js` | Screens and interaction |
 | `sw.js`, `manifest.json` | Offline support and install as an app |
 | `test/run.js` | `node test/run.js` checks generated problems at every level, typed problems, refreshers and every example from the review |
+| `test/site-version.js` | Checks that the version name in `sw.js` changed with the site files |
 | `test/ui.js` | `node test/ui.js` (needs Playwright) checks the screens on a phone, in English, Español and Both |
 
 See `CHANGELOG.md` for what changed and why.
+
+## Releasing a change
+
+Returning students get a change only when the version name in `sw.js` changes. So with **every** change to a site file:
+
+1. Change `var CACHE = 'odm-vN'` in `sw.js` to the next number.
+2. Run `node test/site-version.js --stamp` to record it.
+
+`node test/run.js` fails if site files changed but the version name did not. The site keeps using the version a student has until they tap **Refresh** on the "New version ready" bar.
 
 ## Run locally
 

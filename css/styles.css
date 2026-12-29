@@ -291,3 +291,12 @@ h1 .es2::before, h2 .es2::before, h3 .es2::before, p > .es2::before, .t-name .es
   .pad.ops { grid-template-columns: repeat(5, 1fr); grid-auto-flow: row dense; flex: 1 1 auto; }
   .pad.ops [data-act="back"] { grid-column: span 1; }
 }
+/* "New version ready" bar (51) */
+.update { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px; background: var(--warn-soft, #fff4dc); border-bottom: 1px solid var(--edge); }
+.update[hidden] { display: none; }
+.update span { flex: 1 1 220px; }
+/* video per equation type (17-20), hidden until one exists */
+.video video { width: 100%; max-height: 60vh; border-radius: 8px; background: #000; }
+.video .video-msg:empty { display: none; }
+.video .video-msg { color: var(--bad); }
+.video-transcript { margin-top: 8px; }

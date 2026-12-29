@@ -332,6 +332,57 @@ expect('fix 3 same value', E.isIdentity(E.parseLine('log(x) = log_10(x)')), true
   expect('fix 7 covers fractional answers', fracs >= 3, true);
 }
 
+// ---------- Final round for Unit 7 ----------
+// 2: exact answers are finished: e^0 is worked out to 1
+for (const [q, last, lines] of [['ln(x+1) = 0', 'x = 0', 3], ['ln(2x + 1) = 0', 'x = 0', 4], ['ln(x) = 0', 'x = 1', 2], ['ln(x - 2) = 0', 'x = 3', 3]]) {
+  const p = P.fromText(q);
+  expect('final 2 last line ' + q, p.steps[p.steps.length - 1].math, last);
+  expect('final 2 exact ' + q, p.exact, last);
+  expect('final 2 steps ' + q, p.steps.length, lines);
+  expect('final 2 no e^0 left in the answer ' + q, /e\^0/.test(p.exact), false);
+}
+// 3: more worked steps
+{
+  const a = P.fromText('2^x/4 = 8');
+  expect('final 3 power over a number', JSON.stringify(a.steps.map(s => s.math)), JSON.stringify(['2^x = 32', '2^x = 2^5', 'x = 5']));
+  expect('final 3 power over a number, why', a.steps[0].en, 'Multiply both sides by 4.');
+  const b = P.fromText('log(x) + 1 = log(x+9)');
+  expect('final 3 logs on both sides', JSON.stringify(b.steps.map(s => s.math)), JSON.stringify(['log(x + 9) - log(x) = 1', 'log((x + 9)/x) = 1', '(x + 9)/x = 10', 'x + 9 = 10x', '-9x = -9', 'x = 1']));
+  expect('final 3 logs on both sides answer', JSON.stringify(b.solutions), '[1]');
+  expect('final 3 logs on both sides title', b.title.en, 'Logs on both sides');
+  expect('final 3 logs on both sides condition', /x \+ 9 = 10 and x = 1/.test(b.check.en), true);
+  const c = P.fromText('2^(x+1) - 2^x = 8');
+  expect('final 3 factor a power', JSON.stringify(c.steps.map(s => s.math)), JSON.stringify(['2*2^x - 2^x = 8', '2^x(2 - 1) = 8', '2^x = 8', '2^x = 2^3', 'x = 3']));
+  expect('final 3 factor a power, why', /2\^\(x \+ 1\) = 2\^1 · 2\^x = 2·2\^x/.test(c.steps[0].en), true);
+  for (const [q, want] of [['3^(x+2) + 3^x = 90', [2]], ['5^x/25 = 5', [3]], ['2^(x+3) - 2^(x+1) = 48', [3]], ['log_2(x) + 3 = log_2(x + 14)', [2]], ['ln(x + 8) = ln(x) + ln(3)', null], ['3^(x+1) + 3^x = 10', [Math.log(2.5) / Math.log(3)]], ['log(x + 99) - 2 = log(x)', [1]]]) {
+    const p = P.fromText(q);
+    if (want) { expect('final 3 more: ' + q, !!(p.steps && p.steps.length), true); expect('final 3 more answer: ' + q, p.solutions.every((v, i) => Math.abs(v - want[i]) < 1e-9), true); }
+    else expect('final 3 more still solved: ' + q, p.solutions.length, 1);
+  }
+}
+// 5: a place for a video per equation type, hidden until one exists
+expect('final 5 a spot for each equation type', Object.keys(K.VIDEOS).sort().join(), 't1,t2,t3,t4,t5,t6');
+expect('final 5 hidden while there is no video', ['t1', 't2', 't3', 't4', 't5', 't6'].map(K.videoFor).every(v => v === null), true);
+K.VIDEOS.t1 = { src: 'videos/t1.mp4', captions: { en: 'videos/t1.en.vtt' }, transcript: { en: 'a', es: 'b' } };
+expect('final 5 hidden without Spanish captions', K.videoFor('t1'), null);
+K.VIDEOS.t1.captions.es = 'videos/t1.es.vtt';
+expect('final 5 shown with both captions and transcripts', K.videoFor('t1') && K.videoFor('t1').src, 'videos/t1.mp4');
+K.VIDEOS.t1 = null;
+{
+  const sw = require('fs').readFileSync(__dirname + '/../sw.js', 'utf8');
+  expect('final 5 videos are never kept offline', /\\\/videos\\\//.test(sw) && /range/.test(sw), true);
+  expect('final 1 the new version waits for Refresh', /skipWaiting/.test(sw.split("addEventListener('install'")[1].split('});')[0]), false);
+  expect('final 1 Refresh starts the new version', /odm-refresh[\s\S]*skipWaiting/.test(sw), true);
+  expect('final 1 new files come from the network', /cache: 'reload'/.test(sw), true);
+}
+expect('decision: the Spanish keeps its not-yet-reviewed note', /not yet reviewed/.test(K.UI.en.spanishNote) && /aún no ha sido revisada/.test(K.UI.es.spanishNote), true);
+{ // every change to the site must change the version name in sw.js, or returning students never get it
+  const SV = require('./site-version.js'), msg = SV.check();
+  if (msg) console.log('  ' + msg);
+  expect('site version: sw.js version name changed with the files', msg, null);
+}
+expect('same words in both languages, final round', Object.keys(K.UI.en).sort().join(), Object.keys(K.UI.es).sort().join());
+
 P.setSeed(null);
 console.log(r + ' review checks');
 console.log(`${n} generated problems, ${m.length} mistake checks, ${fails} failures`);
