@@ -3,12 +3,14 @@
 // It starts its own small web server on port 8766, so nothing else is needed.
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { console.log('Playwright is not installed here, so the browser checks were skipped.'); process.exit(0); }
+let swExtra = ''; // a test changes this to publish a "new version"
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  if (file.endsWith('sw.js')) { res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' }); return res.end(fs.readFileSync(file, 'utf8') + swExtra); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
 }).listen(8766);
 const URL = 'http://localhost:8766/';
@@ -83,6 +85,65 @@ function ok(name, cond, extra) { n++; if (!cond) { fails++; console.log('FAIL', 
     ok('fix 6 4 under 7, 1 under 4, 0 at the bottom', k4.x === k7.x && k4.y > k7.y && k1.x === k7.x && k1.y > k4.y && k0.y > k1.y);
     ok('fix 6 math keys beside the numbers', await wide.$eval('.pad.ops', e => e.getBoundingClientRect().left) > k9.x);
     await wide.close();
+  }
+  // Final round, item 4: the slider line on "What is a log?" starts clear of both point labels
+  for (const w of [320, 390, 1000]) {
+    const g = await browser.newPage({ viewport: { width: w, height: 900 } });
+    await g.goto(URL + '#refresh/logs'); await g.waitForTimeout(150);
+    const clash = await g.evaluate(() => {
+      const fig = document.querySelector('#refresh-logs figure.graph'), line = fig.querySelector('.g-probe line').getBoundingClientRect();
+      return [...fig.querySelectorAll('svg text')].filter(t => /\(\d, \d\)/.test(t.textContent)).map(t => t.getBoundingClientRect())
+        .some(r => line.left >= r.left - 4 && line.left <= r.right + 4 && line.top <= r.bottom && line.bottom >= r.top);
+    });
+    ok('final 4 slider line clear of the (3, 8) and (8, 3) labels at ' + w + 'px', !clash);
+    await g.close();
+  }
+  // Final round, item 5: the video spot stays hidden, and when a video exists it loads only on tap
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const v = await ctx.newPage(); v.on('pageerror', e => errors.push(String(e)));
+    const asked = []; v.on('request', r => { if (/videos\//.test(r.url())) asked.push(r.url()); });
+    await v.goto(URL); await v.click('[data-type="t1"]'); await v.waitForSelector('#line-input');
+    ok('final 5 no video spot while no video exists', (await v.$$('.video')).length === 0);
+    await v.evaluate(() => { ODM.content.VIDEOS.t1 = { src: 'videos/t1.mp4', minutes: 2, captions: { en: 'videos/t1.en.vtt', es: 'videos/t1.es.vtt' }, transcript: { en: 'First get the power by itself.', es: 'Primero deja la potencia sola.' } }; location.hash = '#settings'; });
+    await v.goto(URL + '#study'); await v.waitForSelector('.video');
+    ok('final 5 video spot shown once a video exists', (await v.$$('.video')).length === 1);
+    ok('final 5 nothing downloaded before the tap', asked.length === 0 && (await v.$$('.video video')).length === 0);
+    ok('final 5 transcript is there', /First get the power/.test(await v.$eval('.video-transcript', e => e.textContent)));
+    await ctx.setOffline(true); await v.click('[data-act="video-play"]');
+    ok('final 5 offline message', /offline/.test(await v.$eval('.video-msg', e => e.textContent)));
+    ok('final 5 nothing loaded offline', (await v.$$('.video video')).length === 0);
+    await ctx.setOffline(false); await v.click('[data-act="video-play"]'); await v.waitForSelector('.video video');
+    const tracks = await v.$$eval('.video video track', ts => ts.map(t => t.srclang + (t.default ? '*' : '') + ':' + t.kind));
+    ok('final 5 English and Spanish captions', tracks.join() === 'en*:captions,es:captions', tracks);
+    await v.waitForTimeout(400);
+    ok('final 5 a missing video shows a message', /did not load/.test(await v.$eval('.video-msg', e => e.textContent)));
+    await ctx.close();
+    errors.splice(0, errors.length, ...errors.filter(e => !/404|Failed to load resource/.test(e))); // the test video does not exist on purpose
+  }
+  // Final round, item 1: "New version ready", and Refresh keeps the work
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const u = await ctx.newPage(); u.on('pageerror', e => errors.push(String(e)));
+    await u.goto(URL); await u.evaluate(() => navigator.serviceWorker.ready);
+    await u.waitForFunction(() => !!navigator.serviceWorker.controller);
+    ok('final 1 no message on the first visit', await u.$eval('#update', e => e.hidden));
+    await u.click('[data-type="t4"]'); await u.waitForSelector('#line-input');
+    const prompt = await u.$eval('.prompt', e => e.textContent);
+    await u.fill('#line-input', 'x + 1 = '); await u.dispatchEvent('#line-input', 'input');
+    swExtra = '\n// a new version';
+    await u.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
+    await u.waitForSelector('#update:not([hidden])', { timeout: 10000 });
+    ok('final 1 message appears', /new version/i.test(await u.$eval('#update', e => e.textContent)));
+    ok('final 1 Refresh button', (await u.$$('#update [data-act="update-now"]')).length === 1);
+    await Promise.all([u.waitForEvent('load'), u.click('[data-act="update-now"]')]);
+    await u.waitForSelector('#line-input');
+    ok('final 1 the typed line is still there after Refresh', await u.$eval('#line-input', e => e.value) === 'x + 1 = ');
+    ok('final 1 the same problem after Refresh', (await u.$eval('.prompt', e => e.textContent)) === prompt && prompt.length > 3);
+    ok('final 1 message gone after Refresh', await u.$eval('#update', e => e.hidden));
+    ok('final 1 the new version is in charge', await u.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !r.waiting && !!r.active)));
+    swExtra = '';
+    await ctx.close();
   }
   // every language, narrow phone: no text runs off the page and nothing reads "undefined"
   for (const lang of ['en', 'es', 'both']) {

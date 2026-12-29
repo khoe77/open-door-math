@@ -245,7 +245,7 @@ var u = ui();
         '<input id="line-input" class="line-input" autocapitalize="off" spellcheck="false" aria-label="' + attr(u.workTitle) + '" placeholder="' + attr(p.kind === 'app' ? u.appPlaceholder : u.placeholder) + '">' +
         '<button class="btn primary" type="submit">' + esc(u.checkBtn) + '</button></form>' + (S.answered ? '<p style="margin-top:8px"><button type="button" class="btn small" data-act="skip-why">' + esc(u.skipWhy) + '</button></p>' : '') + '<div class="preview" id="line-preview" aria-live="polite"></div>' + keyboard('line-input') + '</section>';
       // The hint ladder comes before the graph, so it is close at hand on a phone.
-      h += ladderView();
+      h += ladderView() + videoCard(p.type);
       var pic = G.forProblem(p, false, kit);
       if (pic) h += '<details class="card pic no-print" data-pic' + (S.pic ? ' open' : '') + '><summary><h2>' + esc(p.kind === 'app' ? u.pictureTitle : u.graphTitle) + '</h2></summary>' + pic + '</details>';
     } else {
@@ -505,6 +505,7 @@ var u = ui();
 
   // ---------- render + routing ----------
   function render() {
+    var ub = document.getElementById('update'); if (ub && !ub.hidden && waitingWorker) showUpdate(waitingWorker); // in the chosen language
     var hash = location.hash.replace(/^#/, ''); jump = null;
     var parts = hash.split('/');
     var view = parts[0] || 'home';
@@ -743,9 +744,86 @@ var u = ui();
   });
 
   // ---------- offline ----------
+  // ---------- A short video per equation type (17-20) ----------
+  // Hidden until a video exists. Nothing is downloaded until the student taps Play; offline, a message says so.
+  function videoCard(type) {
+    var v = K.videoFor(type); if (!v) return '';
+    var u = ui();
+    return '<section class="card video no-print" data-video="' + attr(type) + '"><h2>' + esc(u.videoTitle) + (v.minutes ? ' <span class="small quiet">(' + v.minutes + ' ' + esc(u.videoMinutes) + ')</span>' : '') + '</h2>' +
+      '<div class="video-box"><button type="button" class="btn primary" data-act="video-play" data-video-type="' + attr(type) + '">▶ ' + esc(u.videoPlay) + '</button><p class="small quiet">' + esc(u.videoNote) + '</p></div>' +
+      '<p class="video-msg small" role="status"></p>' +
+      '<details class="video-transcript"><summary>' + esc(u.videoTranscript) + '</summary>' + both(v.transcript) + '</details></section>';
+  }
+  function playVideo(type, btn) {
+    var v = K.videoFor(type), card = btn.closest('.video'), msg = card.querySelector('.video-msg'), u = ui();
+    if (!navigator.onLine) { msg.textContent = u.videoOffline; return; }
+    var es = settings.lang === 'es';
+    var tracks = '<track kind="captions" srclang="en" label="English" src="' + attr(v.captions.en) + '"' + (es ? '' : ' default') + '>' +
+      '<track kind="captions" srclang="es" label="Español" src="' + attr(v.captions.es) + '"' + (es ? ' default' : '') + '>';
+    var box = card.querySelector('.video-box');
+    box.innerHTML = '<video controls playsinline preload="metadata" src="' + attr(v.src) + '"' + (v.poster ? ' poster="' + attr(v.poster) + '"' : '') + '>' + tracks + '</video>';
+    var vid = box.querySelector('video');
+    vid.addEventListener('error', function () { msg.textContent = navigator.onLine ? u.videoFailed : u.videoOffline; }, true);
+    var p = vid.play && vid.play(); if (p && p.catch) p.catch(function () { /* the student can press play */ });
+    vid.focus();
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-act="video-play"]');
+    if (b) playVideo(b.dataset.videoType, b);
+  });
+  window.addEventListener('offline', function () { Array.prototype.forEach.call(document.querySelectorAll('.video .video-msg'), function (m) { if (m.closest('.video').querySelector('video')) m.textContent = ui().videoOffline; }); });
+
+  // ---------- "New version ready" (51) ----------
+  // A new version waits in the background until the student taps Refresh. Before reloading, everything
+  // typed but not yet checked is put aside, then put back after the reload, so no work is lost.
+  var waitingWorker = null;
+  function showUpdate(worker) {
+    waitingWorker = worker;
+    var box = document.getElementById('update'); if (!box) return;
+    var u = ui();
+    box.innerHTML = '<span>' + prose(L({ en: K.UI.en.updateReady, es: K.UI.es.updateReady })) + '</span>' +
+      '<button type="button" class="btn small primary" data-act="update-now">' + esc(u.updateBtn) + '</button>' +
+      '<button type="button" class="btn small" data-act="update-later">' + esc(u.updateLater) + '</button>';
+    box.hidden = false;
+  }
+  function putAside() {
+    var aside = { hash: location.hash, at: window.scrollY, fields: {} };
+    Array.prototype.forEach.call(document.querySelectorAll('#main input[id]'), function (inp) { if (inp.type !== 'radio' && inp.value) aside.fields[inp.id] = inp.value; });
+    var li = document.getElementById('line-input'); if (li) keep(li.value); else keep();
+    try { sessionStorage.setItem('odm-aside', JSON.stringify(aside)); } catch (e) { /* private mode: the open problem is still kept */ }
+  }
+  function putBack() {
+    var aside = null;
+    try { aside = JSON.parse(sessionStorage.getItem('odm-aside') || 'null'); sessionStorage.removeItem('odm-aside'); } catch (e) { aside = null; }
+    if (!aside || aside.hash !== location.hash) return;
+    Object.keys(aside.fields || {}).forEach(function (id) { var inp = document.getElementById(id); if (inp && !inp.value) { inp.value = aside.fields[id]; if (inp.classList.contains('line-input')) updatePreview(inp); } });
+    if (aside.at) window.scrollTo(0, aside.at);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-act="update-now"], [data-act="update-later"]');
+    if (!b) return;
+    var box = document.getElementById('update');
+    if (b.dataset.act === 'update-later') { box.hidden = true; return; }
+    putAside();
+    if (waitingWorker) waitingWorker.postMessage({ type: 'odm-refresh' }); else location.reload();
+  });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* still works online */ }); });
+    var reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (waitingWorker && !reloading) { reloading = true; location.reload(); } });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+        reg.addEventListener('updatefound', function () {
+          var w = reg.installing; if (!w) return;
+          w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
+        });
+        // look for a new version when the student comes back to the tab, at most once an hour
+        var last = Date.now();
+        document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - last > 3600000) { last = Date.now(); reg.update().catch(function () {}); } });
+      }).catch(function () { /* still works online */ });
+    });
   }
 
   render();
+  putBack();
 })();

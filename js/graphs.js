@@ -259,7 +259,7 @@
       f = frame(-3, 8.5, -3.5, 8.5);
       s = '<rect class="g-shade" x="' + L + '" y="' + TP + '" width="' + r1(f.X(0) - L) + '" height="' + (H - TP - B) + '"/>' + axes(f, {}) + '<g clip-path="CLIP">' + curve(f, function (x) { return x; }, 'c3') + curve(f, up, 'c1') + curve(f, lg2, 'c2') + '</g>' +
         dot(f, 3, 8, 'c1', '(3, 8)', 9, 4) + dot(f, 8, 3, 'c2', '(8, 3)', -9, 18, 'end');
-      var lm = slider(f, 'x'); lm.min = 0.25; lm.start = 4; lm.series = [{ f: up, c: 'c1' }, { f: lg2, c: 'c2' }];
+      var lm = slider(f, 'x'); lm.min = 0.25; lm.start = 5.5; /* starts between the two labels, so the line covers neither */ lm.series = [{ f: up, c: 'c1' }, { f: lg2, c: 'c2' }];
       lm.read = function (x) { return x <= 0 ? T('x = ' + plain(x) + ': log_2(x) does not exist here.', 'x = ' + plain(x) + ': log_2(x) no existe aquí.') : T('x = ' + plain(+x.toPrecision(3)) + ': 2^x = ' + plain(+up(x).toPrecision(4)) + ', and log_2(x) = ' + plain(+lg2(x).toPrecision(4)) + '.', 'x = ' + plain(+x.toPrecision(3)) + ': 2^x = ' + plain(+up(x).toPrecision(4)) + ', y log_2(x) = ' + plain(+lg2(x).toPrecision(4)) + '.'); };
       return figure({ svg: s, model: lm, legend: [['c1', '2^x', true], ['c2', 'log_2(x)', true], ['c3', 'y = x', true], ['shade', T('log_2(x) does not exist here', 'log_2(x) no existe aquí')]],
         caption: T('log_2 undoes 2^x: 2^3 = 8 and log_2(8) = 3. The two curves are mirror images across the line y = x. The log curve exists only to the right of 0.', 'log_2 deshace 2^x: 2^3 = 8 y log_2(8) = 3. Las dos curvas son reflejos una de la otra respecto a la recta y = x. La curva del logaritmo solo existe a la derecha del 0.'),

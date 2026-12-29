@@ -81,7 +81,8 @@
       else if (core) return null;
       else core = q;
     }
-    if (!isInt(coef)) return null;
+    var den = 1; // a power divided by a whole number, like 2^x/4
+    if (!isInt(coef)) { if (!isInt(1 / coef) || Math.abs(1 / coef) < 2) return null; den = Math.abs(Math.round(1 / coef)); coef = coef < 0 ? -1 : 1; }
     coef = Math.round(coef);
     if (core.k === 'pow') {
       var base = strip(core.a), ex = core.b;
@@ -90,11 +91,12 @@
       var B = base.k === 'const' && base.v === 'e' ? 'e' : E.evaluate(base, 0);
       if (B !== 'e' && !(isInt(B) ? B >= 2 : B > 0 && B !== 1 && short(B) != null && B < 100)) return null;
       var l = linear(ex, V); if (!l) return null;
-      return { kind: 'exp', coef: coef, B: B === 'e' ? 'e' : (isInt(B) ? Math.round(B) : short(B)), lin: l, side: t.side };
+      return { kind: 'exp', coef: coef, den: den, B: B === 'e' ? 'e' : (isInt(B) ? Math.round(B) : short(B)), lin: l, side: t.side };
     }
     if (core.k === 'fn' && (core.f === 'ln' || core.f === 'log' || core.f === 'exp')) {
       var l2 = linear(core.a, V); if (!l2) return null;
-      if (core.f === 'exp') return { kind: 'exp', coef: coef, B: 'e', lin: l2, side: t.side };
+      if (core.f === 'exp') return { kind: 'exp', coef: coef, den: den, B: 'e', lin: l2, side: t.side };
+      if (den !== 1) return null;
       var b = core.f === 'ln' || Math.abs((core.base == null ? 10 : core.base) - Math.E) < 1e-12 ? 'e' : (core.base == null ? 10 : core.base);
       if (b !== 'e' && (!isInt(b) || b < 2)) return null;
       return { kind: 'log', coef: coef, b: b === 'e' ? 'e' : Math.round(b), lin: l2, side: t.side };
@@ -175,15 +177,16 @@
   // C*B^(ax + c) + D = N
   function expOne(c, V) {
     var ex = c.exps[0], same = c.consts.filter(function (t) { return t.side === ex.side; }), other = c.consts.filter(function (t) { return t.side !== ex.side; });
-    var K = sum(other) - sum(same), C = ex.coef, Q = K / C, steps = [], P = powStr(ex.B, ex.lin, V);
-    var CP = C === 1 ? P : (C === -1 ? '-' + P : C + (ex.B === 'e' ? '' : '*') + P);
+    var den = ex.den || 1, K = sum(other) - sum(same), C = ex.coef / den, Q = K / C, steps = [], P = powStr(ex.B, ex.lin, V);
+    var CP = den !== 1 ? (ex.coef < 0 ? '-' : '') + P + '/' + den : (C === 1 ? P : (C === -1 ? '-' + P : C + (ex.B === 'e' ? '' : '*') + P));
     if (!(Q > 0)) return null; // a power is never 0 or negative: the generic page says "no solution"
     var Ks = fmt(K); if (Ks == null) return null;
     if (same.length) steps.push(S(CP + ' = ' + Ks, 'Get the power by itself: move the other numbers to the other side.', 'Deja la potencia sola: pasa los otros números al otro lado.'));
     else if (ex.side === 'R') steps.push(S(CP + ' = ' + Ks, 'Write the power on the left side.', 'Escribe la potencia en el lado izquierdo.'));
     var Qs = fmt(Q), Qp = null, n = intLog(Q, ex.B);
     if (Qs == null) { if (ex.B === 'e' && n != null) Qs = 'e^' + grp(String(n)); else return null; }
-    if (C !== 1) steps.push(S(P + ' = ' + Qs, 'Divide both sides by ' + C + '.', 'Divide ambos lados entre ' + C + '.'));
+    if (den !== 1) steps.push(S(P + ' = ' + Qs, 'Multiply both sides by ' + (ex.coef * den) + '.', 'Multiplica ambos lados por ' + (ex.coef * den) + '.'));
+    else if (C !== 1) steps.push(S(P + ' = ' + Qs, 'Divide both sides by ' + C + '.', 'Divide ambos lados entre ' + C + '.'));
     var cur, type, l = ex.lin;
     if (n == null && ex.B !== 'e' && isInt(ex.B)) { // a common base, like 4^x = 8 with base 2
       for (var p = 2; p < ex.B && !Qp; p++) { var i = intLog(ex.B, p), j = intLog(Q, p); if (i && j != null) Qp = [p, i, j]; }
@@ -286,6 +289,35 @@
     return { type: 't2', steps: steps, solutions: [sol], extraneous: [], exact: exact, approx: approxOf(sol), check: TXT.t2.check(), refreshers: ['calculator', 'exponents'], exhibits: [14], useGap: true };
   }
 
+  // Powers of one base that differ only by a number in the exponent: 2^(x + 1) - 2^x = 8
+  function expFactor(c, V) {
+    var ex = c.exps, side = ex[0].side, B = ex[0].B, a = ex[0].lin.a;
+    if (B === 'e' || !isInt(B) || ex.some(function (e) { return e.side !== side || e.B !== B || e.lin.a !== a || !e.lin.whole || (e.den || 1) !== 1; })) return null;
+    var m = Math.min.apply(null, ex.map(function (e) { return e.lin.c; }));
+    if (ex.every(function (e) { return e.lin.c === m; })) return null;
+    var base = { a: a, c: m, whole: true }, P = powStr(B, base, V);
+    var w = ex.map(function (e) { return e.coef * Math.pow(B, e.lin.c - m); });
+    var Ssum = w.reduce(function (s, v) { return s + v; }, 0);
+    if (!isInt(Ssum) || Ssum === 0 || w.some(function (v) { return !isInt(v) || Math.abs(v) > 1e6; })) return null;
+    var same = c.consts.filter(function (t) { return t.side === side; }), other = c.consts.filter(function (t) { return t.side !== side; });
+    var K = sum(other) - sum(same), Ks = fmt(K); if (Ks == null) return null;
+    var term = function (v, i) { var mag = Math.abs(v), t = mag === 1 ? P : mag + '*' + P; return i === 0 ? (v < 0 ? '-' : '') + t : (v < 0 ? ' - ' : ' + ') + t; };
+    var list = function (vs) { return vs.map(function (v, i) { return i === 0 ? String(v) : (v < 0 ? ' - ' + (-v) : ' + ' + v); }).join(''); };
+    var big = ex.filter(function (e) { return e.lin.c !== m; })[0], d = big.lin.c - m;
+    var steps = [];
+    steps.push(S(w.map(term).join('') + ' = ' + Ks,
+      'Split the bigger power with b^(m + n) = b^m · b^n: ' + powStr(B, big.lin, V) + ' = ' + B + '^' + grp(String(d)) + ' · ' + P + ' = ' + Math.pow(B, d) + '·' + P + '.' + (same.length ? ' Move the other numbers to the other side.' : ''),
+      'Separa la potencia mayor con b^(m + n) = b^m · b^n: ' + powStr(B, big.lin, V) + ' = ' + B + '^' + grp(String(d)) + ' · ' + P + ' = ' + Math.pow(B, d) + '·' + P + '.' + (same.length ? ' Pasa los otros números al otro lado.' : '')));
+    steps.push(S(P + '(' + list(w) + ') = ' + Ks, 'Factor out ' + P + '.', 'Factoriza ' + P + '.'));
+    steps.push(S((Ssum === 1 ? P : (Ssum === -1 ? '-' + P : Ssum + '*' + P)) + ' = ' + Ks, 'Work out the parentheses: ' + list(w) + ' = ' + Ssum + '.', 'Calcula el paréntesis: ' + list(w) + ' = ' + Ssum + '.'));
+    var one = { exps: [{ kind: 'exp', coef: Ssum, den: 1, B: B, lin: base, side: 'L' }], consts: [{ kind: 'const', v: K, side: 'R' }] };
+    one.all = one.exps.concat(one.consts);
+    var r = expOne(one, V); if (!r) return null;
+    r.steps = steps.concat(r.steps);
+    r.refreshers = ['exponents'].concat(r.refreshers.filter(function (x) { return x !== 'exponents'; }));
+    return r;
+  }
+
   // B^(2x) + M B^x + N = 0, in any arrangement
   function expQuad(c, V) {
     var p = null, i;
@@ -354,7 +386,7 @@
     var formEs = (name === 'ln' ? 'ln M = ' + qs + ' significa M = e^' + grp(qs) : name.replace('_', ' base ') + ' M = ' + qs + ' significa M = ' + Rs) + '.';
     steps.push(S(linStr(g.lin, V) + ' = ' + Rs, 'Exponential form: ' + formEn, 'Forma exponencial: ' + formEs));
     var R = sym(Rs, P);
-    if (g.b !== 'e' && (isInt(P) || (fmt(P) != null && /^-?[\d.]+$/.test(fmt(P)))) && Math.abs(P) < 1e7) {
+    if ((g.b !== 'e' || q === 0) && (isInt(P) || (fmt(P) != null && /^-?[\d.]+$/.test(fmt(P)))) && Math.abs(P) < 1e7) { // e^0 = 1 is worked out too
       R = num(P);
       if (R.s !== Rs) steps.push(S(linStr(g.lin, V) + ' = ' + R.s, 'Evaluate ' + Rs + ' = ' + R.s + '.', 'Calcula ' + Rs + ' = ' + R.s + '.'));
     }
@@ -402,8 +434,25 @@
       refreshers: ['logs', 'domain'], exhibits: [13], txt: 't4eq' };
   }
 
+  // log_b(L1) + d = log_b(L2) + e: bring both logs to one side, then it is a difference of logs
+  function logMoved(c, V) {
+    var a = c.logs[0], b = c.logs[1];
+    if (a.side === b.side || a.coef !== 1 || b.coef !== 1 || a.b !== b.b || !c.consts.length) return null;
+    var tries = [[b, a], [a, b]]; // keep the log that gives a positive number on the other side, if one does
+    for (var i = 0; i < 2; i++) {
+      var keep = tries[i][0], move = tries[i][1];
+      var K = c.consts.reduce(function (s, t) { return s + (t.side === move.side ? t.v : -t.v); }, 0);
+      if (!(K > 0) && i === 0) continue;
+      var moved = { logs: [{ kind: 'log', coef: 1, b: keep.b, lin: keep.lin, side: 'L' }, { kind: 'log', coef: -1, b: move.b, lin: move.lin, side: 'L' }], consts: [{ kind: 'const', v: K, side: 'R' }], exps: [] };
+      moved.all = moved.logs.concat(moved.consts);
+      var r = logTwo(moved, V, true);
+      if (r) { r.title = T('Logs on both sides', 'Logaritmos en ambos lados'); return r; }
+    }
+    return null;
+  }
+
   // log_b(L1) +/- log_b(L2) = K
-  function logTwo(c, V) {
+  function logTwo(c, V, moved) {
     var a = c.logs[0], b = c.logs[1];
     if (a.side !== b.side || a.b !== b.b || Math.abs(a.coef) !== 1 || Math.abs(b.coef) !== 1 || !a.lin.whole || !b.lin.whole) return null;
     if (a.coef < 0) { var t = a; a = b; b = t; }
@@ -414,7 +463,8 @@
     var Ps = fmt(P), Ks = fmt(K); if (Ps == null || (Bb === 'e' && !isInt(P))) return null;
     var Kshow = Ks != null ? Ks : logName(Bb) + '(' + Ps + ')';
     var name = logName(Bb), steps = [], l1 = a.lin, l2 = b.lin;
-    if (same.length || a.side === 'R') steps.push(S(logStr(Bb, l1, V) + (b.coef > 0 ? ' + ' : ' - ') + logStr(Bb, l2, V) + ' = ' + Kshow, 'Get the logs by themselves on one side.', 'Deja los logaritmos solos en un lado.'));
+    if (moved) steps.push(S(logStr(Bb, l1, V) + ' - ' + logStr(Bb, l2, V) + ' = ' + Kshow, 'Get both logs on one side: subtract ' + logStr(Bb, l2, V) + ' from both sides, and move the numbers to the other side.', 'Pon ambos logaritmos en un lado: resta ' + logStr(Bb, l2, V) + ' en ambos lados y pasa los números al otro lado.'));
+    else if (same.length || a.side === 'R') steps.push(S(logStr(Bb, l1, V) + (b.coef > 0 ? ' + ' : ' - ') + logStr(Bb, l2, V) + ' = ' + Kshow, 'Get the logs by themselves on one side.', 'Deja los logaritmos solos en un lado.'));
     var formEn = Ks != null ? 'Exponential form: ' + bStr(Bb) + '^' + grp(Ks) + ' = ' + Ps + '.' : 'Same base on both sides, so the insides must be equal.';
     var formEs = Ks != null ? 'Forma exponencial: ' + bStr(Bb) + '^' + grp(Ks) + ' = ' + Ps + '.' : 'Misma base en ambos lados, así que lo de adentro debe ser igual.';
     var V2 = V, valid, extraneous, sols, exact, approx = null;
@@ -499,9 +549,10 @@
     if (c.exps.length && c.logs.length) return null;
     if (c.exps.length === 1) return expOne(c, V);
     if (c.exps.length === 2 && !c.consts.length && c.exps[0].side !== c.exps[1].side) return expTwo(c, V);
-    if (c.exps.length >= 2) return expQuad(c, V);
+    if (c.exps.some(function (e) { return (e.den || 1) !== 1; })) return null;
+    if (c.exps.length >= 2) return expQuad(c, V) || expFactor(c, V);
     if (c.logs.length === 1) return logEqualNum(c, V) || logOne(c, V);
-    if (c.logs.length === 2) return c.logs[0].side !== c.logs[1].side ? logEqual(c, V) : logTwo(c, V);
+    if (c.logs.length === 2) return c.logs[0].side !== c.logs[1].side ? (logEqual(c, V) || logMoved(c, V)) : logTwo(c, V);
     return null;
   }
 
