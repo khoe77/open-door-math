@@ -756,14 +756,14 @@ var u = ui();
   }
   function playVideo(type, btn) {
     var v = K.videoFor(type), card = btn.closest('.video'), msg = card.querySelector('.video-msg'), u = ui();
-    if (!navigator.onLine) { msg.textContent = u.videoOffline; return; }
+    if (!navigator.onLine) { msg.innerHTML = esc(u.videoOffline); return; }
     var es = settings.lang === 'es';
     var tracks = '<track kind="captions" srclang="en" label="English" src="' + attr(v.captions.en) + '"' + (es ? '' : ' default') + '>' +
       '<track kind="captions" srclang="es" label="Español" src="' + attr(v.captions.es) + '"' + (es ? ' default' : '') + '>';
     var box = card.querySelector('.video-box');
     box.innerHTML = '<video controls playsinline preload="metadata" src="' + attr(v.src) + '"' + (v.poster ? ' poster="' + attr(v.poster) + '"' : '') + '>' + tracks + '</video>';
     var vid = box.querySelector('video');
-    vid.addEventListener('error', function () { msg.textContent = navigator.onLine ? u.videoFailed : u.videoOffline; }, true);
+    vid.addEventListener('error', function () { msg.innerHTML = esc(navigator.onLine ? u.videoFailed : u.videoOffline); }, true);
     var p = vid.play && vid.play(); if (p && p.catch) p.catch(function () { /* the student can press play */ });
     vid.focus();
   }
@@ -771,12 +771,12 @@ var u = ui();
     var b = e.target.closest && e.target.closest('[data-act="video-play"]');
     if (b) playVideo(b.dataset.videoType, b);
   });
-  window.addEventListener('offline', function () { Array.prototype.forEach.call(document.querySelectorAll('.video .video-msg'), function (m) { if (m.closest('.video').querySelector('video')) m.textContent = ui().videoOffline; }); });
+  window.addEventListener('offline', function () { Array.prototype.forEach.call(document.querySelectorAll('.video .video-msg'), function (m) { if (m.closest('.video').querySelector('video')) m.innerHTML = esc(ui().videoOffline); }); });
 
   // ---------- "New version ready" (51) ----------
   // A new version waits in the background until the student taps Refresh. Before reloading, everything
   // typed but not yet checked is put aside, then put back after the reload, so no work is lost.
-  var waitingWorker = null;
+  var waitingWorker = null, refreshAsked = false; // refreshAsked: Refresh was tapped in this tab
   function showUpdate(worker) {
     waitingWorker = worker;
     var box = document.getElementById('update'); if (!box) return;
@@ -805,11 +805,16 @@ var u = ui();
     var box = document.getElementById('update');
     if (b.dataset.act === 'update-later') { box.hidden = true; return; }
     putAside();
-    if (waitingWorker) waitingWorker.postMessage({ type: 'odm-refresh' }); else location.reload();
+    if (waitingWorker) { refreshAsked = true; waitingWorker.postMessage({ type: 'odm-refresh' }); } else location.reload();
   });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     var reloading = false;
-    navigator.serviceWorker.addEventListener('controllerchange', function () { if (waitingWorker && !reloading) { reloading = true; location.reload(); } });
+    // Only the tab where Refresh was tapped reloads. Other open tabs keep their work; their own Refresh then
+    // saves and does a plain reload, because the new version is already in charge.
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (refreshAsked && !reloading) { reloading = true; location.reload(); return; }
+      waitingWorker = null;
+    });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').then(function (reg) {
         if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);

@@ -376,6 +376,11 @@ K.VIDEOS.t1 = null;
   expect('final 1 new files come from the network', /cache: 'reload'/.test(sw), true);
 }
 expect('decision: the Spanish keeps its not-yet-reviewed note', /not yet reviewed/.test(K.UI.en.spanishNote) && /aún no ha sido revisada/.test(K.UI.es.spanishNote), true);
+{ // every change to the site must change the version name in sw.js, or returning students never get it
+  const SV = require('./site-version.js'), msg = SV.check();
+  if (msg) console.log('  ' + msg);
+  expect('site version: sw.js version name changed with the files', msg, null);
+}
 expect('same words in both languages, final round', Object.keys(K.UI.en).sort().join(), Object.keys(K.UI.es).sort().join());
 
 P.setSeed(null);

@@ -10,7 +10,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-  if (file.endsWith('sw.js')) { res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' }); return res.end(fs.readFileSync(file, 'utf8') + swExtra); }
+  if (swExtra && file.endsWith('index.html')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(fs.readFileSync(file, 'utf8').replace('</body>', '<!-- new version -->\n</body>')); }
+  if (file.endsWith('sw.js')) { res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' }); return res.end(fs.readFileSync(file, 'utf8').replace(/var CACHE = '([^']+)'/, (m, c) => "var CACHE = '" + c + (swExtra ? '-test' + swExtra.length : '') + "'") + swExtra); } // a new version has a new name, as the real site's must
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
 }).listen(8766);
 const URL = 'http://localhost:8766/';
@@ -143,6 +144,70 @@ function ok(name, cond, extra) { n++; if (!cond) { fails++; console.log('FAIL', 
     ok('final 1 message gone after Refresh', await u.$eval('#update', e => e.hidden));
     ok('final 1 the new version is in charge', await u.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !r.waiting && !!r.active)));
     swExtra = '';
+    await ctx.close();
+  }
+  const isNew = pg2 => pg2.evaluate(() => document.documentElement.outerHTML.includes('<!-- new version -->'));
+  const ready = async pg2 => { await pg2.goto(URL); await pg2.evaluate(() => navigator.serviceWorker.ready); await pg2.waitForFunction(() => !!navigator.serviceWorker.controller); };
+  // PR 5 follow-up, item 1: after "Later", the old version stays through reloads until Refresh is tapped
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const u = await ctx.newPage(); u.on('pageerror', e => errors.push(String(e)));
+    await ready(u);
+    swExtra = '\n// a new version';
+    await u.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
+    await u.waitForSelector('#update:not([hidden])', { timeout: 10000 });
+    await u.click('[data-act="update-later"]');
+    ok('follow-up 1 Later hides the message', await u.$eval('#update', e => e.hidden));
+    let stayed = true;
+    for (let i = 0; i < 3; i++) { await u.reload(); await u.waitForSelector('.type'); if (await isNew(u)) stayed = false; }
+    ok('follow-up 1 old version kept through 3 reloads after Later', stayed);
+    ok('follow-up 1 message comes back after a reload', !(await u.$eval('#update', e => e.hidden)));
+    await Promise.all([u.waitForEvent('load'), u.click('[data-act="update-now"]')]);
+    await u.waitForSelector('.type');
+    ok('follow-up 1 new version after Refresh', await isNew(u));
+    swExtra = '';
+    await ctx.close();
+  }
+  // PR 5 follow-up, item 2: Refresh in one tab does not reload another tab or lose its work
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const a = await ctx.newPage(), b = await ctx.newPage();
+    [a, b].forEach(p2 => p2.on('pageerror', e => errors.push(String(e))));
+    await ready(a); await ready(b);
+    await a.click('[data-type="t1"]'); await a.waitForSelector('#line-input'); await a.fill('#line-input', 'x = 1');
+    await b.bringToFront(); await b.click('[data-type="t5"]'); await b.waitForSelector('#line-input'); await b.fill('#line-input', 'x + 2 = '); await b.dispatchEvent('#line-input', 'input');
+    const promptB = await b.$eval('.prompt', e => e.textContent);
+    await b.evaluate(() => { window.stillHere = true; });
+    swExtra = '\n// another new version';
+    await a.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
+    await a.waitForSelector('#update:not([hidden])', { timeout: 10000 }); await b.waitForSelector('#update:not([hidden])', { timeout: 10000 });
+    await a.bringToFront();
+    await Promise.all([a.waitForEvent('load'), a.click('[data-act="update-now"]')]);
+    await a.waitForSelector('#line-input'); await b.waitForTimeout(800);
+    ok('follow-up 2 the tab where Refresh was tapped has the new version', await isNew(a));
+    ok('follow-up 2 the other tab did not reload', await b.evaluate(() => window.stillHere === true));
+    ok('follow-up 2 the other tab keeps its typed line', await b.$eval('#line-input', e => e.value) === 'x + 2 = ');
+    await b.bringToFront();
+    await Promise.all([b.waitForEvent('load'), b.click('[data-act="update-now"]')]);
+    await b.waitForSelector('#line-input');
+    ok('follow-up 2 the other tab\'s Refresh reloads it with its own problem', await b.$eval('.prompt', e => e.textContent) === promptB);
+    ok('follow-up 2 and its typed line', await b.$eval('#line-input', e => e.value) === 'x + 2 = ');
+    ok('follow-up 2 and the new version', await isNew(b));
+    swExtra = '';
+    await ctx.close();
+  }
+  // PR 5 follow-up, item 3: in Both, video messages show English and Spanish apart, not run together
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => { if (!sessionStorage.odmTest) { localStorage.setItem('odm-settings', JSON.stringify({ lang: 'both' })); sessionStorage.odmTest = 1; } });
+    const v = await ctx.newPage(); v.on('pageerror', e => errors.push(String(e)));
+    await v.goto(URL); await v.click('[data-type="t1"]'); await v.waitForSelector('#line-input');
+    await v.evaluate(() => { ODM.content.VIDEOS.t1 = { src: 'videos/t1.mp4', captions: { en: 'a.vtt', es: 'b.vtt' }, transcript: { en: 'a', es: 'b' } }; location.hash = '#settings'; });
+    await v.goto(URL + '#study'); await v.waitForSelector('.video');
+    await ctx.setOffline(true); await v.click('[data-act="video-play"]');
+    const m = await v.$eval('.video-msg', e => ({ html: e.innerHTML, text: e.textContent }));
+    ok('follow-up 3 Both: Spanish in its own part', /<span class="es2" lang="es">No tienes internet/.test(m.html), m.html);
+    ok('follow-up 3 Both: no hidden separator in the text', !/\u0001/.test(m.text));
     await ctx.close();
   }
   // every language, narrow phone: no text runs off the page and nothing reads "undefined"
