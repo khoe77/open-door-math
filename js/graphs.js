@@ -66,7 +66,7 @@
       o.svg.replace(/CLIP/g, 'url(#' + id + 'c)').replace(/HATCH/g, 'url(#' + id + 'h)') + (m ? '<g class="g-probe" clip-path="url(#' + id + 'c)"></g>' : '') + '</svg>';
     if (o.legend) s += '<ul class="g-legend">' + o.legend.map(function (l) {
       var key = l[0] === 'shade' ? '<rect class="g-shadebox" x="1" y="1" width="24" height="10"/>' : '<line class="g-line ' + l[0] + '" x1="1" x2="25" y1="6" y2="6"/>';
-      return '<li><svg class="g-key" viewBox="0 0 26 12" aria-hidden="true">' + key + '</svg><span>' + (l[2] ? h.math(l[1]) : h.esc(h.L(l[1]))) + '</span></li>';
+      return '<li><svg class="g-key" viewBox="0 0 26 12" aria-hidden="true">' + key + '</svg><span>' + (l[2] ? h.math(l[1]) : (h.prose ? h.prose(h.L(l[1])) : h.esc(h.L(l[1])))) + '</span></li>';
     }).join('') + '</ul>';
     if (m) {
       models[id] = m;

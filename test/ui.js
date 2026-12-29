@@ -63,6 +63,27 @@ function ok(name, cond, extra) { n++; if (!cond) { fails++; console.log('FAIL', 
   await pg.goto(URL + '#refresh/logs'); await pg.fill('#quiz-logs', '5'); await pg.click('form[data-quiz="logs"] button[type=submit]');
   ok('33 quick check answered', /Correct/.test(await pg.$eval('form[data-quiz="logs"] .quiz-msg', e => e.textContent)));
   await pg.click('form[data-quiz="logs"] [data-act="quiz-next"]'); ok('33 another question', /2 of 7/.test(await pg.$eval('form[data-quiz="logs"] label', e => e.textContent)));
+  // After Round 3, items 2 to 4: rules, notes and the graph legend show math, with log bases as subscripts
+  await pg.goto(URL + '#refresh/logs'); await pg.waitForTimeout(100);
+  const rules = await pg.$$eval('#refresh-logs .rules li', ls => ls.map(l => l.innerHTML));
+  ok('fix 2 log_b rule has a subscript b', /log<sub><i>b<\/i><\/sub>/.test(rules[0]));
+  ok('fix 3 base 10 is shown', /log<sub>10<\/sub>/.test(rules[4]));
+  ok('fix 4 note shows 2^3 as a power', /2<span class="sr">[^<]*<\/span><sup>3<\/sup>/.test(rules[2]));
+  ok('fix 4 no raw ^ or log_ in the notes', !(await pg.$eval('#refresh-logs', e => /\^|log_/.test(e.innerText))));
+  const legend = await pg.$eval('#refresh-logs .g-legend', e => e.innerHTML);
+  ok('fix 4 legend shows log_2 with a subscript', (legend.match(/log<sub>2<\/sub>/g) || []).length >= 2 && !/log_2/.test(legend));
+  ok('fix 2 no raw log_ in the log rules', !(await pg.$eval('#refresh-logrules', e => /log_/.test(e.innerText))));
+  // After Round 3, item 6: on a wide screen the number keys sit like a calculator
+  {
+    const wide = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+    await wide.goto(URL); await wide.click('[data-type="t4"]'); await wide.waitForSelector('#line-input');
+    const box = async d => wide.$eval('.pad.nums [data-ins="' + d + '"]', e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; });
+    const [k7, k8, k9, k4, k1, k0] = [await box('7'), await box('8'), await box('9'), await box('4'), await box('1'), await box('0')];
+    ok('fix 6 7 8 9 in one row', k7.y === k8.y && k8.y === k9.y && k7.x < k8.x && k8.x < k9.x);
+    ok('fix 6 4 under 7, 1 under 4, 0 at the bottom', k4.x === k7.x && k4.y > k7.y && k1.x === k7.x && k1.y > k4.y && k0.y > k1.y);
+    ok('fix 6 math keys beside the numbers', await wide.$eval('.pad.ops', e => e.getBoundingClientRect().left) > k9.x);
+    await wide.close();
+  }
   // every language, narrow phone: no text runs off the page and nothing reads "undefined"
   for (const lang of ['en', 'es', 'both']) {
     const p2 = await open(320, lang);

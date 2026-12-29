@@ -540,7 +540,7 @@
     var s = String(text).toLowerCase().replace(/\s+/g, '').replace(/[\u2212\u2013]/g, '-')
       .replace(/log_\{?(\d+)\}?/g, 'log$1').replace(/log10\(/g, 'log(').replace(/(\d)\*(?=[a-z(])/g, '$1');
     var m, p = null;
-    if ((m = s.match(/^(\d+)\^\(?x([+-]\d+)?\)?=(\d+)$/))) {
+    if ((m = s.match(/^(\d+)\^(?:x|\(x([+-]\d+)?\))=(\d+)$/))) { // 2^x = 8 or 2^(x+1) = 8, never 2^x + 6 = 8
       var base = +m[1], c = m[2] ? +m[2] : 0, N = +m[3], n = isPow(N, base);
       if (n) p = make('t1', { variant: 'basic', base: base, n: n, c: c });
       else if (c === 0 && commonBase(base, N)) p = make('t1', { variant: 'pow', pr: commonBase(base, N) });
@@ -566,6 +566,11 @@
         var b6 = m[1] ? +m[1] : 10, k6 = +m[4], c6 = +m[3], P6 = Math.pow(b6, k6), q6 = intSqrt(c6 * c6 + 4 * P6);
         if (q6 != null && (c6 + q6) % 2 === 0) p = make('t6', { q: [b6, k6, (c6 + q6) / 2, (c6 - q6) / 2] });
       }
+    }
+    // A safety net: the practice problem must have exactly the answers of what was typed.
+    if (p) {
+      var typedSols = E.solve(parsed);
+      if (typedSols.length !== p.solutions.length || !typedSols.every(function (v, i) { return E.close(v, p.solutions[i], 1e-6); })) p = null;
     }
     if (p) { p.own = true; return p; }
     // Other exponential and log equations get worked steps written for them (see typed.js).

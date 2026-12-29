@@ -208,6 +208,130 @@ expect('42 exam worksheet key matches', ws1, ws2);
 expect('26 small answer to 3 places', C.check(P.make('t5', { bk: [4, 2], c: 1, flip: true }), 'x = 0.067').status, 'done');
 expect('same words in both languages, round 3', Object.keys(K.UI.en).sort().join(), Object.keys(K.UI.es).sort().join());
 
+// ---------- After Round 3 ----------
+// 1: an answer of x = 0 is found, not mistaken for a flat stretch of the curve
+for (const q of ['e^x = 1', '3^x = 5^(2x)', '2^(2x) + 3*2^x - 4 = 0', 'ln(x + 1) = 0', 'log_2(x + 1) = 0', 'x^2 = 0']) {
+  expect('fix 1 solve ' + q, JSON.stringify(E.solve(E.parseLine(q))), '[0]');
+}
+expect('fix 1 still several roots', JSON.stringify(E.solve(E.parseLine('x^3 - x = 0'))), '[-1,0,1]');
+expect('fix 1 no false 0', JSON.stringify(E.solve(E.parseLine('e^x = 2'))), JSON.stringify([Math.log(2)]));
+expect('fix 1 no false 0 near 0', E.solve(E.parseLine('x^2 + 0.000001 = 0')).length, 0);
+for (const q of ['e^x = 1', '3^x = 5^(2x)', '2^(2x) + 3*2^x - 4 = 0']) {
+  const p = P.fromText(q);
+  expect('fix 1 steps ' + q, !!(p.built && p.steps.length), true);
+  expect('fix 1 answer ' + q, JSON.stringify(p.solutions), '[0]');
+  expect('fix 1 last line ' + q, p.steps[p.steps.length - 1].math, 'x = 0');
+  expect('fix 1 checker accepts x = 0 for ' + q, C.check(p, 'x = 0').status, 'done');
+}
+// 2 and 3: log bases are subscripts, letters included, and a written base 10 is shown
+expect('fix 2 log_b', E.lineHTML('log_b(M) = k'), 'log<sub><i>b</i></sub> <i>M</i> = <i>k</i>');
+expect('fix 2 log_b words', E.lineWords('log_b(M) = k', 'en'), 'log base b of M, equals k');
+for (const id of Object.keys(K.REFRESHERS)) for (const rule of K.REFRESHERS[id].rules) {
+  if (!/log_/.test(rule)) continue;
+  const h = E.lineHTML(rule);
+  expect('fix 2 rule shows as math: ' + rule, h != null, true);
+  if (h) expect('fix 2 rule has a subscript base: ' + rule, h && (h.match(/log<sub>/g) || []).length, (rule.match(/log_/g) || []).length);
+}
+expect('fix 2 a student typing log_b is read as before', JSON.stringify(E.parseLine('log_b(x) = 2')).includes('"base":"b"'), false);
+expect('fix 3 base 10 shown', E.lineHTML('log(x) = log_10(x)'), 'log <i>x</i> = log<sub>10</sub> <i>x</i>');
+expect('fix 3 base 10 words', E.lineWords('log(x) = log_10(x)', 'en'), 'log of x, equals log base 10 of x');
+expect('fix 3 same value', E.isIdentity(E.parseLine('log(x) = log_10(x)')), true);
+// 5: worked steps for growth with a decimal base, and log of a product equal to a log of a number
+{
+  const g = P.fromText('100(1.05)^t = 200');
+  expect('fix 5 growth has steps', !!(g.built && g.steps.length >= 4), true);
+  expect('fix 5 growth letter', g.varName, 't');
+  expect('fix 5 growth answer', E.close(g.solutions[0], Math.log(2) / Math.log(1.05), 1e-12), true);
+  expect('fix 5 growth exact', g.exact, 't = ln 2/ln 1.05');
+  expect('fix 5 growth rounded', g.approx, 14.207);
+  expect('fix 5 growth first step', g.steps[0].math, '1.05^t = 2');
+  const l = P.fromText('ln(3x) = ln(12)');
+  expect('fix 5 ln has steps', JSON.stringify(l.steps.map(s => s.math)), JSON.stringify(['3x = 12', 'x = 4']));
+  expect('fix 5 ln answer', JSON.stringify(l.solutions), '[4]');
+  expect('fix 5 ln condition', /3x = 12, which is positive/.test(l.check.en), true);
+  for (const q of ['500(0.8)^t = 200', '2000(1.03)^t = 5000', 'log(2x + 1) = log(9)', 'ln(x - 2) = ln(5)', 'log_3(4x) = log_3(10)']) {
+    const p = P.fromText(q); expect('fix 5 more: ' + q, !!(p.built && p.steps.length), true);
+  }
+}
+// 7 found: 2^x + 6 = 8 was read as 2^(x + 6) = 8 and given the answer -3
+{
+  const p = P.fromText('2^x + 6 = 8');
+  expect('fix 7 found: 2^x + 6 = 8', JSON.stringify(p.solutions), '[1]');
+  expect('fix 7 found: 2^x + 6 = 8 first step', p.steps[0].math, '2^x = 2');
+  expect('fix 7 found: 2^(x + 6) = 8 still read with its exponent', JSON.stringify(P.fromText('2^(x + 6) = 8').solutions), '[-3]');
+  expect('fix 7 found: x - 3 is not a practice problem with another answer', JSON.stringify(P.fromText('3^x - 3 = 6').solutions), '[2]');
+}
+// 7: random typed problems, each answer worked out here separately from the site's own solver
+{
+  let seed = +(process.env.ODM_SEED || 20261228);
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const sg = v => (v < 0 ? ' - ' + -v : ' + ' + v);
+  const lin = (a, c) => (a === 1 ? 'x' : a === -1 ? '-x' : a + 'x') + (c ? sg(c) : '');
+  const power = (b, n) => (n >= 0 ? String(Math.pow(b, n)) : '1/' + Math.pow(b, -n));
+  const makers = [
+    () => { // common base: b^(ax + c) = b^n, x chosen first (0, negative or a fraction)
+      const b = pick([2, 3, 5]), a = pick([1, 2, 3, -1, -2]), x0 = pick([0, -1, -2, 1 / 2, -1 / 2, 3 / 2, 2]);
+      const c = pick([-3, -1, 0, 1, 2, 4]) ; const n = a * x0 + c; if (!Number.isInteger(n) || Math.abs(n) > 4) return null;
+      return [b + '^(' + lin(a, c) + ') = ' + power(b, n), [x0]];
+    },
+    () => { // C*b^x + D = N
+      const b = pick([2, 3, 4]), C0 = pick([1, 2, 3, 5]), D = pick([-7, -1, 3, 6]), k = pick([0, 1, 2, 3, -1]);
+      const N = C0 * Math.pow(b, k) + D; if (!Number.isInteger(N)) return null;
+      return [(C0 === 1 ? '' : C0 + '*') + b + '^x' + sg(D) + ' = ' + N, [k]];
+    },
+    () => { // two bases: b1^x = b2^(x + c), x = c ln b2 / (ln b1 - ln b2), or 0 when c = 0
+      const b1 = pick([2, 3, 5, 7]), b2 = pick([3, 5, 6, 10]), c = pick([0, 1, -1, 2]); if (b1 === b2 || Math.log(b1) / Math.log(b2) % 1 === 0 || Math.log(b2) / Math.log(b1) % 1 === 0) return null;
+      return [b1 + '^x = ' + b2 + '^(' + lin(c === 0 ? 2 : 1, c) + ')', [c === 0 ? 0 : c * Math.log(b2) / (Math.log(b1) - Math.log(b2))]];
+    },
+    () => { // e^(2x) - (r1 + r2)e^x + r1 r2 = 0 with whole r1, r2 > 0; r = 1 gives x = 0
+      const r1 = pick([1, 2, 3, 5]), r2 = pick([1, 4, 6, 7]); if (r1 === r2) return null;
+      return ['e^(2x)' + sg(-(r1 + r2)) + 'e^x' + sg(r1 * r2) + ' = 0', [Math.log(r1), Math.log(r2)].sort((p, q) => p - q)];
+    },
+    () => { // base 2 quadratic, one root thrown out
+      const k = pick([0, 1, 2, 3]), r = Math.pow(2, k), s = pick([-1, -3, -4, -5]); if (r + s === 0) return null;
+      return ['2^(2x)' + sg(-(r + s)) + '*2^x' + sg(r * s) + ' = 0', [k]];
+    },
+    () => { // log_b(ax + c) = k
+      const b = pick([2, 3, 10]), a = pick([1, 2, 4, -1]), c = pick([-3, 0, 1, 5]), k = pick([0, 1, 2, -1]);
+      const x0 = (Math.pow(b, k) - c) / a; if (Math.abs(x0 * 8 - Math.round(x0 * 8)) > 1e-9) return null;
+      return [(b === 10 ? 'log' : 'log_' + b) + '(' + lin(a, c) + ') = ' + k, [x0]];
+    },
+    () => { // ln(ax + c) = ln(N)
+      const a = pick([1, 2, 3, 4]), c = pick([-2, 0, 3]), N = pick([1, 2, 6, 12]);
+      if (N - c === 0) return null;
+      return ['ln(' + lin(a, c) + ') = ln(' + N + ')', [(N - c) / a]];
+    },
+    () => { // log_2(x + p) + log_2(x + q) = k: solve (x + p)(x + q) = 2^k here, keep roots inside the domain
+      const p = pick([0, 1, 2, 3, -1]), q = pick([2, 4, 5, 7]), k = pick([2, 3, 4, 5]); if (p === q) return null;
+      const B = p + q, C0 = p * q - Math.pow(2, k), d = B * B - 4 * C0; if (d < 0) return null;
+      const xs = [(-B - Math.sqrt(d)) / 2, (-B + Math.sqrt(d)) / 2].filter(x => x + p > 0 && x + q > 0);
+      const inn = v => (v === 0 ? 'x' : 'x' + sg(v));
+      return ['log_2(' + inn(p) + ') + log_2(' + inn(q) + ') = ' + k, xs];
+    },
+    () => { // growth or decay: P(r)^t = Q
+      const P0 = pick([100, 500, 2000]), r = pick([1.05, 1.03, 0.8, 0.5, 1.2]), Q = P0 * pick([2, 3, 0.5, 0.25]);
+      return [P0 + '(' + r + ')^t = ' + Q, [Math.log(Q / P0) / Math.log(r)]];
+    }
+  ];
+  let tried = 0, built = 0, zeros = 0, negs = 0, fracs = 0;
+  // a few fixed ones first, so every run has x = 0, negative and fractional answers whatever the seed
+  const fixed = [['7^(2x - 1) = 1/7', [0]], ['2^(3x + 1) = 1/4', [-1]], ['9^(x + 1) = 27', [1 / 2]], ['log_2(4x + 3) = 0', [-1 / 2]], ['ln(2x + 1) = ln(1)', [0]], ['e^(2x) - 3e^x + 2 = 0', [0, Math.log(2)]]];
+  while (tried < 300 + fixed.length) {
+    const made = tried < fixed.length ? fixed[tried] : pick(makers)(); if (!made) continue;
+    const [text, want] = made; tried++;
+    want.forEach(v => { if (v === 0) zeros++; else if (v < 0) negs++; if (!Number.isInteger(v)) fracs++; });
+    const p = P.fromText(text), got = p.solutions || [];
+    const same = got.length === want.length && got.every((v, i) => Math.abs(v - want[i]) <= 1e-9 * Math.max(1, Math.abs(want[i])));
+    expect('fix 7 answer for ' + text + ' (got ' + got + ', want ' + want + ')', same, true);
+    if (p.steps && p.steps.length) built++;
+    expect('fix 7 worked steps for ' + text, !!(p.steps && p.steps.length), true);
+  }
+  expect('fix 7 covers x = 0', zeros >= 3, true);
+  expect('fix 7 covers negative answers', negs >= 3, true);
+  expect('fix 7 covers fractional answers', fracs >= 3, true);
+}
+
 P.setSeed(null);
 console.log(r + ' review checks');
 console.log(`${n} generated problems, ${m.length} mistake checks, ${fails} failures`);

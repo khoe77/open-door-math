@@ -1,5 +1,5 @@
 /* Open Door Math service worker: keeps the whole site on the device so it works offline. */
-var CACHE = 'odm-v4';
+var CACHE = 'odm-v5';
 var FILES = ['./', 'index.html', 'css/styles.css', 'js/engine.js', 'js/problems.js', 'js/checker.js', 'js/typed.js', 'js/path.js', 'js/content.js', 'js/graphs.js', 'js/app.js',
   'vendor/qrcode.js', 'fonts/lexend-latin-400-normal.woff2', 'fonts/lexend-latin-600-normal.woff2', 'manifest.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];

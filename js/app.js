@@ -50,7 +50,7 @@
     var two = String(s).split(SEP);
     if (two.length > 1) return prose(two[0], 'en') + '<div class="es" lang="es">' + prose(two[1], 'es') + '</div>';
     var h = raw(s);
-    h = h.replace(/log_(\d+|e|b)/g, 'log<sub>$1</sub>');
+    h = h.replace(/log_(\d+|e)/g, 'log<sub>$1</sub>').replace(/log_([a-df-zA-Z])(?![a-zA-Z])/g, 'log<sub><i>$1</i></sub>');
     h = h.replace(/\^\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g, sup + '$1</sup>');
     h = h.replace(/\^(-?[0-9a-zA-Z]+(?:\.[0-9]+)?)/g, sup + '$1</sup>');
     h = h.replace(/sqrt\(/g, '√(').replace(/ - /g, ' − ').replace(/(^|[\s(>])-(?=[\d(]|x\b)/g, '$1−');
@@ -70,7 +70,7 @@
     return h;
   }
 
-  var kit = { esc: esc, attr: attr, L: L, both: both, math: math }; // what the graphs need from this file
+  var kit = { esc: esc, attr: attr, L: L, both: both, math: math, prose: prose }; // what the graphs need from this file
   function say(text) { // for screen readers
     var el = document.getElementById('live'); el.textContent = '';
     setTimeout(function () { el.textContent = text; }, 60);
@@ -395,7 +395,7 @@ var u = ui();
   function refresherBody(id, compact) {
     var u = ui(), r = K.REFRESHERS[id];
     var h = '<p>' + both(r.intro) + '</p><ul class="rules">';
-    r.rules.forEach(function (rule, i) { h += '<li>' + math(rule) + '<div class="small quiet">' + esc(L({ en: r.ruleWords.en[i], es: r.ruleWords.es[i] })) + '</div></li>'; });
+    r.rules.forEach(function (rule, i) { h += '<li>' + math(rule) + '<div class="small quiet">' + prose(L({ en: r.ruleWords.en[i], es: r.ruleWords.es[i] })) + '</div></li>'; });
     return h + '</ul>' + (compact ? '' : G.fixed(id, kit)) + quizForm(id);
   }
   // One quick-check question at a time, with "Another question" to go through them all.

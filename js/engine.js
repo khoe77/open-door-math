@@ -46,7 +46,9 @@
             var base = null;
             if (!word.length) {
               var m = s.slice(i).match(/^\s*_?\s*\{?\s*([0-9.]+|e)\s*\}?/);
-              if (m && (s.slice(i).match(/^\s*_/) || /^[0-9]/.test(s.slice(i)))) {
+              var ml = DISPLAY && s.slice(i).match(/^\s*_\s*\{?\s*([a-df-zA-Z])\s*\}?(?![a-zA-Z])/); // log_b, only for showing rules
+              if (ml) { base = ml[1]; i += ml[0].length; }
+              else if (m && (s.slice(i).match(/^\s*_/) || /^[0-9]/.test(s.slice(i)))) {
                 base = m[1] === 'e' ? Math.E : parseFloat(m[1]);
                 i += m[0].length;
               }
@@ -158,7 +160,7 @@
         if (arg.k === 'num') { var nx = this.peek(); if (nx && nx.t === 'var') { var vv = this.next(); arg = { k: 'mul', a: arg, b: { k: 'var', v: vv.v }, implicit: true }; } }
       }
       var node = { k: 'fn', f: t.v, a: arg };
-      if (t.v === 'log') node.base = t.base == null ? 10 : t.base;
+      if (t.v === 'log') { node.base = t.base == null ? 10 : t.base; if (t.base != null) node.written = true; }
       return node;
     }
     if (t.t === 'op' && t.v === '(') { var e = this.parseExpr(); this.expect(')'); return { k: 'paren', a: e }; }
@@ -270,7 +272,8 @@
     if (Number.isInteger(v)) return String(v);
     return String(+v.toFixed(6));
   }
-  function baseText(b) {
+  function baseText(b, words) {
+    if (typeof b === 'string') return words ? b : '<i>' + b + '</i>';
     if (Math.abs(b - Math.E) < 1e-12) return 'e';
     return fmtNum(b);
   }
@@ -307,7 +310,7 @@
         return b + '<sup>' + e + '</sup>';
       }
       case 'fn': {
-        var name = n.f === 'log' ? (n.base === 10 ? 'log' : 'log<sub>' + baseText(n.base) + '</sub>') : (n.f === 'sqrt' ? '\u221a' : n.f);
+        var name = n.f === 'log' ? (n.base === 10 && !n.written ? 'log' : 'log<sub>' + baseText(n.base) + '</sub>') : (n.f === 'sqrt' ? '\u221a' : n.f);
         var inner = n.a.k === 'paren' ? toHTML(n.a.a, inSup) : toHTML(n.a, inSup);
         var simple = n.f !== 'sqrt' && (n.a.k === 'num' || n.a.k === 'var' || n.a.k === 'const');
         return simple ? name + ' ' + inner : name + '(' + inner + ')';
@@ -317,10 +320,13 @@
   }
 
   // Pretty-print a whole line (equation, answers, expression) from typed text.
+  // Letters as log bases (log_b) are read only when showing rules, never when checking work.
+  var DISPLAY = false;
+  function shown(src) { DISPLAY = true; try { return parseLine(src); } finally { DISPLAY = false; } }
   function lineHTML(src, lang) {
     var or = ' &nbsp;' + (lang === 'es' ? 'o' : 'or') + '&nbsp; ';
     try {
-      var L = parseLine(src);
+      var L = shown(src);
       if (L.kind === 'equation') return toHTML(L.lhs) + ' = ' + toHTML(L.rhs);
       if (L.kind === 'equations') return L.list.map(function (p) { return toHTML(p.lhs) + ' = ' + toHTML(p.rhs); }).join(or);
       if (L.kind === 'answers') return L.values.map(function (v) { return '<i>' + L.name + '</i> = ' + toHTML(v); }).join(or);
@@ -361,7 +367,7 @@
       case 'fn':
         if (n.f === 'ln') return W.ln + ' ' + part(n.a) + ',';
         if (n.f === 'sqrt') return W.sqrt + ' ' + part(n.a) + ',';
-        if (n.f === 'log') return (n.base === 10 ? W.log : W.logb + ' ' + baseText(n.base) + ' ' + W.of) + ' ' + part(n.a) + ',';
+        if (n.f === 'log') return (n.base === 10 && !n.written ? W.log : W.logb + ' ' + baseText(n.base, true) + ' ' + W.of) + ' ' + part(n.a) + ',';
         return n.f + ' ' + part(n.a);
     }
     return '';
@@ -370,7 +376,7 @@
   function rawWords(src, lang) {
     var W = WORDS[lang] || WORDS.en;
     try {
-      var L = parseLine(src);
+      var L = shown(src);
       if (L.kind === 'equation') return toWords(L.lhs, lang) + ' ' + W.eq + ' ' + toWords(L.rhs, lang);
       if (L.kind === 'equations') return L.list.map(function (p) { return toWords(p.lhs, lang) + ' ' + W.eq + ' ' + toWords(p.rhs, lang); }).join(', ' + W.or + ' ');
       if (L.kind === 'answers') return L.values.map(function (v) { return (L.name === 'x' ? W.x : L.name) + ' ' + W.eq + ' ' + toWords(v, lang); }).join(', ' + W.or + ' ');
@@ -498,6 +504,10 @@
     for (i = 1; i < pts.length && roots.length < 40; i++) {
       var A = ds[i - 1], B = ds[i], C = ds[i + 1];
       if (!B) continue;
+      if (pts[i] === 0 && isZero(B)) { // tiny grid points around 0 also look like zeros, so test 0 on its own
+        var fl = f(-0.001), fr = f(0.001);
+        if ((fl && !isZero(fl)) || (fr && !isZero(fr))) { add(0); continue; }
+      }
       if (isZero(B)) { // a true root stands alone; a run of zeros is only a curve flattening out
         if (i < pts.length - 1 && !(A && isZero(A)) && !(C && isZero(C)) && (A || C)) add(pts[i]);
         continue;
